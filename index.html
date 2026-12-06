@@ -1,0 +1,44 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17191c"><title>Corte · Empresa de agentes</title><link href="/style.css" rel="stylesheet"><script src="/video.js" defer></script><script src="/company.js" defer></script><script src="/app.js" defer></script></head>
+<body><header><div class="wrap mast"><a class="brand" href="#painel"><i aria-hidden="true"></i>Corte<span>/ Empresa de agentes</span></a><span class="host"><b></b> Sessão local</span></div></header>
+<nav aria-label="Navegação"><div class="wrap tabs"><a href="#painel">Painel</a><a href="/pacotes">Pacotes semanais</a><a href="#setor/video">Produções</a><a href="#equipe">Equipe</a><a href="#atividade">Atividade</a></div></nav>
+<main class="wrap" id="main" tabindex="-1"><p>Carregando painel…</p></main>
+<dialog id="dialog" aria-labelledby="briefTitle"><form id="brief"><div class="row"><h2 id="briefTitle">Novo vídeo</h2><button type="button" data-dialog-close aria-label="Fechar">×</button></div>
+<label>Tema ou gancho<input name="topic" required maxlength="110" placeholder="Como criar suspense com dois planos?" autofocus></label>
+<div class="grid2"><label>Formato<select name="platform"><option value="YouTube">YouTube · 16:9</option><option value="YouTube Shorts">Shorts · 9:16</option><option>Reels + TikTok</option><option>Reels</option><option>TikTok</option></select></label><label>Duração<select name="seconds"><option value="12">12 segundos</option><option value="20" selected>20 segundos</option><option value="30">30 segundos</option></select></label></div>
+<label>Como escrever o roteiro<select name="model"><option value="">Molde local editável</option></select></label><small id="modelInfo"></small>
+<label>Notas de conteúdo<textarea name="notes" required maxlength="1800" rows="4" placeholder="Na primeira linha, descreva o contexto.&#10;Na segunda, escreva o que o público deve descobrir."></textarea></label>
+<label>Referência de conteúdo <small>(opcional)</small><textarea name="reference" maxlength="1200" rows="2" placeholder="Cole um link ou trecho e descreva o que aproveitar."></textarea></label>
+<label>Foto de fundo <small>(opcional)</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+<p id="formError" role="alert"></p><div class="right"><button class="primary" id="submitBrief">Criar roteiro →</button></div></form></dialog>
+<dialog id="revisionDialog" aria-labelledby="revisionTitle"><form id="revisionForm">
+  <div class="row"><h2 id="revisionTitle">Pedir ajuste de roteiro</h2><button type="button" data-dialog-close aria-label="Fechar">×</button></div>
+  <label>Trecho<select name="scene"></select></label>
+  <label>Orientação ao roteirista<textarea name="note" required maxlength="1000" rows="3"></textarea></label>
+  <label id="replacementLabel">Nova fala para o molde local<textarea name="replacement" maxlength="135" rows="2"></textarea></label>
+  <p class="form-error" role="alert"></p>
+  <div class="right"><button class="primary" type="submit">Enviar ao roteirista</button></div>
+</form></dialog>
+<dialog id="sectorDialog" aria-labelledby="sectorTitle">
+  <form id="sectorForm">
+    <div class="row"><h2 id="sectorTitle">Novo setor</h2><button type="button" data-dialog-close aria-label="Fechar">×</button></div>
+    <label>Nome<input name="name" maxlength="70" required autofocus></label>
+    <label>Descrição<textarea name="description" rows="3" maxlength="240" required></textarea></label>
+    <p class="form-error" role="alert"></p>
+    <div class="right"><button class="primary">Cadastrar setor</button></div>
+  </form>
+</dialog>
+<dialog id="agentDialog" aria-labelledby="agentTitle">
+  <form id="agentForm">
+    <div class="row"><h2 id="agentTitle">Cadastrar agente</h2><button type="button" data-dialog-close aria-label="Fechar">×</button></div>
+    <label>Nome<input name="name" maxlength="70" required autofocus></label>
+    <label>Setor<input value="Vídeo" readonly></label>
+    <label>Função<select name="role" required></select></label>
+    <label class="perm"><span>Permitir execução</span><input type="checkbox" name="enabled" checked></label>
+    <label class="perm" id="agentOllama"><span>Autorizar conexão local com Ollama</span><input type="checkbox" name="ollama"></label>
+    <label class="perm"><span>Usar em novas produções</span><input type="checkbox" name="primary"></label>
+    <p class="meta" id="primaryInfo"></p>
+    <p class="form-error" role="alert"></p>
+    <div class="right"><button class="primary">Salvar agente</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div></body></html>

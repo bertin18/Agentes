@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storyboard · A barra da bateria</title>
+  <style>
+    :root { color-scheme: light; --ink: #172524; --muted: #4e625d; --paper: #fbfcfa; --line: #d2dfd8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #edf2ee; color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+    main { width: min(1080px, calc(100% - 32px)); margin: 36px auto; }
+    header, article, aside { border: 1px solid var(--line); background: var(--paper); border-radius: 16px; padding: 24px; }
+    header { background: #153532; color: #fff; }
+    header p { margin-bottom: 0; color: #d2e2dc; }
+    h1, h2, h3, p, figure, blockquote { margin: 0; }
+    h1 { max-width: 23ch; font-size: clamp(2rem, 5vw, 3.35rem); line-height: 1.04; margin: 8px 0 14px; }
+    h2 { font-size: 1.3rem; line-height: 1.2; }
+    h3, figcaption { font-size: .9rem; }
+    a { color: #155b52; }
+    .brief { margin: 14px 0; }
+    .brief p + p, aside h2 + p, aside p + p { margin-top: 8px; }
+    .scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    article { display: grid; grid-template-columns: minmax(110px, 42%) 1fr; gap: 14px; align-items: start; }
+    .time { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .scene-title { margin: 3px 0 14px; }
+    blockquote { margin: 4px 0 13px; padding-left: 9px; border-left: 3px solid #79aa91; font-weight: 650; }
+    .shot { position: relative; aspect-ratio: 9 / 16; border-radius: 9px; overflow: hidden; background: #172323; }
+    .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .shot.wide img { object-fit: contain; }
+    figcaption { color: var(--muted); margin-top: 6px; }
+    .meter { position: absolute; left: 38%; width: 24%; top: 23%; height: 4%; display: flex; gap: 6%; }
+    .meter i { flex: 1; border-radius: 2px; background: #b9ef9c; box-shadow: 0 0 5px #b9ef9c80; }
+    .meter .off { background: #38524b; box-shadow: none; }
+    aside { margin-top: 14px; }
+    details { margin-top: 10px; }
+    summary { color: var(--muted); cursor: pointer; font-weight: 650; }
+    @media (max-width: 780px) { .scenes { grid-template-columns: 1fr; } }
+    @media (max-width: 400px) { article { grid-template-columns: 1fr; } figure { width: 52%; } }
+    @media print { body { background: white; } main { width: 100%; margin: 0; } article, aside { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p>Estúdio Corte · Storyboard de produção</p>
+    <h1>Por que uma barra da bateria some quando eu acelero?</h1>
+    <p>Produção nº 1 · Reels e TikTok · 20 s · vertical 9:16 · 720 × 1280 no Estúdio Corte</p>
+  </header>
+
+  <aside class="brief" aria-labelledby="brief">
+    <h2 id="brief">Briefing do coordenador</h2>
+    <p>Público: quem comprou sua primeira scooter elétrica e está aprendendo a interpretar o painel. A demonstração mostra uma barra que some ao acelerar e volta ao aliviar o acelerador.</p>
+    <p>Referência editorial: partir do painel reconhecível, aproximar para revelar o mecanismo e voltar ao enquadramento inicial. As ilustrações mostram uma scooter fictícia. <a href="../Referencia-Reels-Corte-3D.md">Notas da referência</a></p>
+  </aside>
+
+  <section class="scenes" aria-label="Quadros do storyboard">
+    <article>
+      <figure>
+        <div class="shot">
+          <img src="painel-scooter.png" alt="Close frontal do painel da scooter visto da posição de quem conduz">
+          <div class="meter" role="img" aria-label="Três barras acesas e uma apagada"><i></i><i></i><i></i><i class="off"></i></div>
+        </div>
+        <figcaption>Quadro após acelerar</figcaption>
+      </figure>
+      <div>
+        <p class="time">0–5 s</p>
+        <h2 class="scene-title">O mistério</h2>
+        <h3>Texto na tela</h3>
+        <blockquote>Acelerei e sumiu uma barra. Pra onde ela foi?</blockquote>
+        <h3>Câmera e ação</h3>
+        <p>Abra direto no painel com quatro barras. Nos primeiros instantes, simule a aceleração e apague a última barra junto da entrada do texto. Segure o close.</p>
+      </div>
+    </article>
+
+    <article>
+      <figure>
+        <div class="shot wide"><img src="corte-scooter.png" alt="Corte lateral com o acelerador no guidão, a bateria no chassi, o motor na roda traseira e uma seta para baixo junto à bateria"></div>
+        <figcaption>Corte esquemático, com seta qualitativa</figcaption>
+      </figure>
+      <div>
+        <p class="time">5–10 s</p>
+        <h2 class="scene-title">O detalhe escondido</h2>
+        <h3>Texto na tela</h3>
+        <blockquote>Ao acelerar, o motor exige mais corrente. A tensão da bateria pode cair.</blockquote>
+        <h3>Câmera e ação</h3>
+        <p>Aproxime pelo acelerador e revele o corte lateral. Guie o olhar do acelerador ao motor e à bateria. Durante a segunda frase, acenda a seta de tensão para baixo, sem números. Mantenha o resto do esquema estável.</p>
+      </div>
+    </article>
+
+    <article>
+      <figure>
+        <div class="shot">
+          <img src="painel-scooter.png" alt="O mesmo close do painel do primeiro quadro, com a mesma posição e escala">
+          <div class="meter" role="img" aria-label="Quatro barras acesas"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <figcaption>Quadro após aliviar o acelerador</figcaption>
+      </figure>
+      <div>
+        <p class="time">10–15 s</p>
+        <h2 class="scene-title">A revelação</h2>
+        <h3>Texto na tela</h3>
+        <blockquote>A tensão voltou a subir. A bateria não recarregou.</blockquote>
+        <h3>Câmera e ação</h3>
+        <p>Volte ao mesmo close, com a mesma escala e posição. Comece com a última barra apagada. Ao simular o alívio do acelerador, reacenda a barra na primeira frase e mantenha o painel estável na segunda.</p>
+      </div>
+    </article>
+
+    <article>
+      <figure>
+        <div class="shot wide"><img src="scooter-parada.png" alt="Scooter elétrica parada no piso da oficina, apoiada no descanso lateral"></div>
+        <figcaption>Scooter parada em local seguro</figcaption>
+      </figure>
+      <div>
+        <p class="time">15–20 s</p>
+        <h2 class="scene-title">A dica</h2>
+        <h3>Texto na tela</h3>
+        <blockquote>Quer comparar a indicação? Olhe o painel com a scooter parada, em condições parecidas.</blockquote>
+        <h3>Câmera e ação</h3>
+        <p>Abra para mostrar a scooter imóvel, apoiada no descanso. Mantenha o plano fixo e a orientação legível até o fim.</p>
+      </div>
+    </article>
+  </section>
+
+  <aside aria-labelledby="montagem">
+    <h2 id="montagem">Montagem e revisão</h2>
+    <p>No painel do Estúdio Corte, as quatro falas ficam em cartelas de cinco segundos sobre a mesma imagem de fundo. A montagem com troca de planos usa a direção acima. Use legendas de alto contraste, preserve espaço junto às bordas e confira a leitura com o som desligado.</p>
+    <p>Nota técnica: 59,8 V e 59,3 V são medições da X13 antes e depois de um percurso. A variação durante a aceleração permanece desconhecida. A seta ilustra uma possível queda momentânea de tensão sob carga.</p>
+    <details>
+      <summary>Imagens originais e instruções de geração</summary>
+      <p>As imagens foram criadas com o gerador integrado e salvas nesta pasta.</p>
+      <ul>
+        <li><a href="painel-scooter.png">Painel</a>
+          <details><summary>Prompt usado</summary>
+            <p lang="en">Use case: stylized-concept. Original portrait 9:16 image for a silent Brazilian educational reel, illustrative fictional seated electric scooter dashboard, first-person rider view in a clean neutral garage, looking down at a handlebar. A simple wide black glass rectangular instrument screen is completely blank with no characters or icons, clearly recognizable as a scooter cluster, situated in the upper third and centered horizontally, with matte graphite handlebars and a muted teal cowling. Dark quiet lower half for white caption overlays. Slightly realistic 3D clay/product rendering with dimensional lighting and natural material textures. No numbers, text, logos, watermarks, people or hands. One continuous frame, edge to edge.</p>
+          </details>
+        </li>
+        <li><a href="corte-scooter.png">Corte esquemático</a>
+          <details><summary>Prompt usado</summary>
+            <p lang="en">Use case: scientific-educational. Original portrait 9:16 editorial frame for an explainer about a fictional seated electric scooter. Clean schematic cutaway of a compact graphite scooter with muted teal bodywork in a neutral garage: in side view, semitransparent side panels reveal one distinct rectangular battery pack in the low central chassis and one compact hub motor inside the rear wheel. Keep the right handlebar grip visible at the top as the throttle location. A subtle single warm amber arrow next to the battery points straight down as a qualitative voltage indicator; no other arrows. Keep these shapes visually distinct without busy extra internals. Quiet dark lower quarter for captions. Clean dimensional product illustration, clearly a schematic. No alphanumeric characters, text, numbers, badges, logos, watermark, or people. Single image.</p>
+          </details>
+        </li>
+        <li><a href="scooter-parada.png">Scooter parada</a>
+          <details><summary>Prompt usado</summary>
+            <p lang="en">Use case: stylized-concept. Original portrait 9:16 editorial frame for an electric scooter explainer. A fictional compact seated electric scooter, matte graphite body and muted teal cowling, shown completely still in a clean neutral garage, its side stand visibly down and both wheels on the floor. Show the complete vehicle, centered side three-quarter angle, slight realistic 3D product rendering, dark and quiet bottom area for white captions. Plain soft workshop lighting and uncluttered floor. No people, text, numbers, logos, watermarks or motion effects. Single frame.</p>
+          </details>
+        </li>
+      </ul>
+    </details>
+  </aside>
+</main>
+</body>
+</html>

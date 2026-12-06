@@ -1,0 +1,452 @@
+"""Planejamento semanal, revisão e processamento dos pacotes locais."""
+import json
+import hashlib
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import episode
+import server as studio
+
+try:
+    ZONE=ZoneInfo("America/Sao_Paulo")
+except ZoneInfoNotFoundError:
+    ZONE=timezone(timedelta(hours=-3),"America/Sao_Paulo")
+NAMES = ("episodio","corte1","corte2")
+ACTIVE = ("uploading","scheduled","published","private","confirming")
+wake = threading.Event()
+ROOT = Path(__file__).resolve().parent
+
+
+def install(db):
+    definitions = [
+        """CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY, profile TEXT NOT NULL, active INTEGER DEFAULT 1,
+           destination TEXT DEFAULT '', destination_name TEXT DEFAULT '', private_ok INTEGER DEFAULT 0,
+           hourly_cost REAL DEFAULT 0, monetization TEXT DEFAULT 'Acompanhar no YouTube Studio')""",
+        """CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY, channel INTEGER NOT NULL, week TEXT NOT NULL,
+           job INTEGER NOT NULL UNIQUE, phase TEXT NOT NULL, version INTEGER DEFAULT 1, spec TEXT DEFAULT '',
+           claim TEXT DEFAULT '', touched INTEGER DEFAULT 0, error TEXT DEFAULT '', elapsed REAL DEFAULT 0,
+           review_seconds REAL DEFAULT 0, UNIQUE(channel,week))""",
+        """CREATE TABLE IF NOT EXISTS pieces(package INTEGER, kind TEXT, version INTEGER, status TEXT,
+           title TEXT, description TEXT, slot TEXT, media TEXT, hash TEXT, origin TEXT, approval TEXT DEFAULT '',
+           session TEXT DEFAULT '', remote TEXT DEFAULT '', error TEXT DEFAULT '', retry_at INTEGER DEFAULT 0,
+           metrics TEXT DEFAULT '{}', PRIMARY KEY(package,kind))""",
+        """CREATE TABLE IF NOT EXISTS package_history(id INTEGER PRIMARY KEY, package INTEGER, stamp INTEGER,
+           detail TEXT)""",
+    ]
+    for statement in definitions:
+        db.execute(statement)
+    studio.add_columns(db,"pieces",{"final_attempt":"INTEGER DEFAULT 0"})
+    studio.add_columns(db,"packages",{"recoveries":"INTEGER DEFAULT 0","last_dispatch":"INTEGER DEFAULT 0",
+                                     "retry_after":"INTEGER DEFAULT 0"})
+    db.execute("INSERT OR IGNORE INTO channels(id,profile) VALUES(1,?)",(dump(episode.CHANNEL),))
+
+
+def dump(value):
+    return json.dumps(value,ensure_ascii=False,sort_keys=True)
+
+
+def log(db, ident, body):
+    db.execute("INSERT INTO package_history(package,stamp,detail) VALUES(?,?,?)",(ident,int(time.time()),body))
+
+
+def profile_action(data):
+    profile=dict(episode.CHANNEL)
+    for key,limit in (("name",90),("niche",100),("audience",90),("identity",120)):
+        profile[key]=studio.clean(data.get(key,profile[key]),limit,key)
+    fmt=data.get("format","ritmos")
+    if fmt not in ("ritmos","narrado"):
+        raise studio.Problem("Formato editorial desconhecido.")
+    if fmt=="narrado":
+        catalog=data.get("catalog",[])
+        if not isinstance(catalog,list) or len(catalog)>60:
+            raise studio.Problem("Revise as referências do catálogo.")
+        for entry in catalog:
+            for key,limit in (("title",100),("goal",280),("reference",900)):
+                entry[key]=studio.clean(entry[key],limit,key)
+            blocks=entry["blocks"]
+            cuts=entry["cuts"]
+            if not isinstance(blocks,list) or not 3<=len(blocks)<=40 or not isinstance(cuts,list) or len(cuts)!=2 or any(type(i) is not int or not 0<=i<len(blocks) for i in cuts) or cuts[0]==cuts[1]:
+                raise studio.Problem("Cada pauta precisa de pelo menos três blocos e dois índices de corte distintos.")
+            for block in blocks:
+                block["speech"]=studio.clean(block["speech"],2500,"narração")
+                block["heading"]=studio.clean(block["heading"],90,"título do bloco")
+        if len({e["title"] for e in catalog})!=len(catalog):
+            raise studio.Problem("Use títulos distintos nas pautas.")
+        profile.update(format=fmt,catalog=catalog,kids=data.get("kids") is True)
+    cost=float(data.get("hourly_cost",0))
+    if not 0<=cost<=10000 or type(data.get("active")) is not bool:
+        raise studio.Problem("Revise a periodicidade e o custo por hora.")
+    with studio.database() as db:
+        ident=data.get("id")
+        if ident is None:
+            ident=db.execute("INSERT INTO channels(profile,active,hourly_cost) VALUES(?,?,?)",
+                             (dump(profile),data["active"],cost)).lastrowid
+        else:
+            if not db.execute("SELECT 1 FROM channels WHERE id=?",(ident,)).fetchone():
+                raise studio.Problem("Perfil inexistente.",404)
+            db.execute("UPDATE channels SET profile=?,active=?,hourly_cost=? WHERE id=?",
+                       (dump(profile),data["active"],cost,ident))
+    wake.set()
+    return {"id":ident}
+
+
+def directory(ident, version):
+    return studio.DATA/"pacotes"/str(ident)/("r"+str(version))
+
+
+def package(db, ident):
+    row=db.execute("SELECT * FROM packages WHERE id=?",(ident,)).fetchone()
+    if row is None:
+        raise studio.Problem("Pacote não encontrado.",404)
+    return row
+
+
+def schedule_day(now):
+    day=now.date()+timedelta(days=(5-now.weekday())%7)
+    if day==now.date() and now.hour>=10:
+        day+=timedelta(days=7)
+    return day
+
+
+def weekly_slot(week,kind):
+    day=datetime.fromisoformat(week).replace(tzinfo=ZONE,hour=10)
+    return (day+timedelta(days={"episodio":0,"corte1":3,"corte2":5}[kind])).isoformat()
+
+
+def create_due(channel_id, now=None):
+    now=now or datetime.now(ZONE)
+    week=schedule_day(now).isoformat()
+    with studio.database() as db:
+        channel=db.execute("SELECT * FROM channels WHERE id=?",(channel_id,)).fetchone()
+        if not channel or not channel["active"]:
+            raise studio.Problem("Canal sem produção semanal ativa.")
+        old=db.execute("SELECT id FROM packages WHERE channel=? AND week=?",(channel_id,week)).fetchone()
+        if old:
+            return old[0]
+        profile=json.loads(channel["profile"])
+        previous=[json.loads(r[0]) for r in db.execute("SELECT spec FROM packages WHERE channel=? AND spec!='' ORDER BY id",(channel_id,))]
+        try:
+            preview=episode.brief(profile,previous,week)
+        except ValueError as exc:
+            raise studio.Problem(str(exc)) from exc
+        agents={role:studio.primary_agent(db,role) for role in studio.ROLES}
+        for agent in agents.values():
+            studio.require(agent)
+        linked=bool(studio.paperclip.setting(db,"paperclip_company"))
+        job=db.execute("""INSERT INTO jobs(topic,notes,platform,seconds,model,photo,state,sector,
+            coordenador_id,roteirista_id,produtor_id,paperclip_enabled) VALUES(?,?,'YouTube',0,'',0,'package','video',?,?,?,?)""",
+            (preview["title"],preview["novelty"],agents["coordenador"]["id"],agents["roteirista"]["id"],agents["produtor"]["id"],linked)).lastrowid
+        ident=db.execute("INSERT INTO packages(channel,week,job,phase,spec) VALUES(?,?,?,'writing',?)",
+                         (channel_id,week,job,dump(preview))).lastrowid
+        handoff(db,ident,"coordenador","roteirista","Planejar episódio e marcar dois trechos autônomos. "+preview["novelty"])
+    wake.set()
+    return ident
+
+
+def handoff(db, ident, sender, recipient, text,status="todo"):
+    p=package(db,ident)
+    j=studio.current(db,p["job"])
+    def name(role):
+        return studio.get_agent(db,j[role+"_id"])["name"] if role in studio.ROLES else role
+    owner=j[recipient+"_id"] if recipient in studio.ROLES else None
+    skills={"roteirista":["planejar-episodio"],"produtor":["produzir-audio-cenas","extrair-cortes"]}
+    if recipient in skills:
+        text+="\n"+", ".join("skills/"+s+"/SKILL.md" for s in skills[recipient])
+    db.execute("UPDATE packages SET last_dispatch=? WHERE id=?",(int(time.time()),ident))
+    db.execute("UPDATE jobs SET version=? WHERE id=?",(p["version"],p["job"]))
+    j=studio.current(db,p["job"])
+    studio.message(db,j,name(sender),name(recipient),text,status,owner)
+    log(db,ident,text)
+
+
+def work(ident, role):
+    phase={"roteirista":"writing","produtor":"rendering","coordenador":"checking"}[role]
+    claim=secrets.token_hex(16)
+    with studio.database() as db:
+        p=package(db,ident)
+        if p["phase"]!=phase or p["claim"]:
+            return
+        if phase=="rendering" and db.execute("SELECT 1 FROM packages WHERE phase='rendering' AND claim!=''").fetchone():
+            return
+        job=studio.current(db,p["job"])
+        studio.require(studio.get_agent(db,job[role+"_id"]))
+        spec=json.loads(p["spec"])
+        db.execute("UPDATE packages SET claim=?,touched=? WHERE id=?",(claim,time.time(),ident))
+    started=time.monotonic()
+    folder=directory(ident,p["version"])
+    try:
+        folder.mkdir(exist_ok=True,parents=True)
+        if phase=="writing":
+            if "blocks" not in spec:
+                spec=episode.plan(spec["profile"],spec["previous"],spec["week"])
+            (folder/"roteiro.json").write_text(dump(spec),encoding="utf8")
+        elif phase=="rendering":
+            runtime=Path(os.environ.get("CORTE_RUNTIME",ROOT/"dados/runtime"))
+            python=runtime/("Scripts/python.exe" if os.name=="nt" else "bin/python")
+            if not python.is_file():
+                raise RuntimeError("Prepare o ambiente de mídia indicado no LEIA-ME.")
+            script=folder/"roteiro.json"
+            script.write_text(dump(spec),encoding="utf8")
+            with (folder/"render.log").open("w",encoding="utf8") as output:
+                proc=subprocess.Popen([str(python),"-B",str(ROOT/"episode_media.py"),str(script),str(folder)],
+                                      stdout=output,stderr=subprocess.STDOUT)
+                try:
+                    while proc.poll() is None:
+                        with studio.database() as db:
+                            if package(db,ident)["claim"]!=claim:
+                                raise RuntimeError("Execução substituída.")
+                            db.execute("UPDATE packages SET touched=? WHERE id=?",(time.time(),ident))
+                        time.sleep(1)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+                if proc.returncode:
+                    raise RuntimeError((folder/"render.log").read_text(encoding="utf8",errors="replace")[-650:])
+        else:
+            manifest=json.loads((folder/"manifest.json").read_text(encoding="utf8"))
+            if set(manifest["outputs"])!=set(NAMES) or manifest.get("specHash")!=episode.digest(spec):
+                raise RuntimeError("Manifesto incompleto ou de outra versão do roteiro.")
+            for kind,media in manifest["outputs"].items():
+                expected=(1280,720) if kind=="episodio" else (720,1280)
+                if (media["width"],media["height"])!=expected or fingerprint(folder/media["file"])!=media["sha256"] or not 0<media["peak"]<1 or kind!="episodio" and not 25<=media["seconds"]<=45:
+                    raise RuntimeError("Arquivo ou duração do corte fora do intervalo: "+kind)
+                if kind=="episodio" and spec["profile"].get("format","ritmos")=="ritmos" and not 480<=media["seconds"]<=600:
+                    raise RuntimeError("A duração do episódio musical deve ficar entre 8 e 10 minutos.")
+            if fingerprint(folder/"capa.jpg")!=manifest["coverHash"]:
+                raise RuntimeError("A capa diverge do manifesto.")
+        with studio.database() as db:
+            if package(db,ident)["claim"]!=claim:
+                return
+            studio.require(studio.get_agent(db,job[role+"_id"]))
+            next_phase={"writing":"rendering","rendering":"checking","checking":"review"}[phase]
+            db.execute("UPDATE packages SET phase=?,claim='',error='',recoveries=0,elapsed=elapsed+? WHERE id=?",
+                       (next_phase,time.monotonic()-started,ident))
+            if phase=="checking":
+                save_pieces(db,p,spec,manifest)
+                handoff(db,ident,role,"Você","Episódio e dois cortes verificados. Confira o pacote antes de publicar.","in_review")
+            elif phase=="writing":
+                db.execute("UPDATE packages SET spec=? WHERE id=?",(dump(spec),ident))
+                handoff(db,ident,role,"produtor","Roteiro por blocos entregue. Produzir áudio, episódio, capa e dois cortes.")
+            else:
+                handoff(db,ident,role,"coordenador","Montagem concluída. Conferir o manifesto técnico das três peças.")
+    except Exception as exc:
+        with studio.database() as db:
+            if package(db,ident)["claim"]==claim:
+                retry=phase!="checking" and p["recoveries"]<2 and not isinstance(exc,studio.Problem)
+                after=int(time.time()+60*(p["recoveries"]+1)) if retry else 0
+                db.execute("UPDATE packages SET phase=?,claim='',error=?,recoveries=recoveries+1,retry_after=? WHERE id=?",
+                           ("failed_"+phase,str(exc)[:700],after,ident))
+                handoff(db,ident,role,"Você","Etapa interrompida: "+str(exc)[:400]+(". Nova tentativa na fila." if retry else ""),"blocked")
+    finally:
+        wake.set()
+
+
+def save_pieces(db,p,spec,manifest):
+    for kind,m in manifest["outputs"].items():
+        title=spec["title"] if kind=="episodio" else spec["blocks"][m["indices"][0]]["game"]
+        origin={"start":m["start"],"seconds":m["seconds"],"indices":m["indices"],"version":p["version"]}
+        old=db.execute("SELECT * FROM pieces WHERE package=? AND kind=?",(p["id"],kind)).fetchone()
+        if old:
+            # Independent cuts retain their approval when their source blocks did not change.
+            if old["status"]!="adjustment":
+                db.execute("UPDATE pieces SET origin=? WHERE package=? AND kind=?",(dump(origin),p["id"],kind))
+                continue
+            db.execute("""UPDATE pieces SET version=?,status='review',media=?,hash=?,origin=?,approval='',error=''
+                          WHERE package=? AND kind=?""",(p["version"],m["file"],m["sha256"],dump(origin),p["id"],kind))
+        else:
+            db.execute("""INSERT INTO pieces(package,kind,version,status,title,description,slot,media,hash,origin)
+                VALUES(?,?,?,'review',?,?,?,?,?,?)""",(p["id"],kind,p["version"],title,
+                spec["goal"]+("" if spec["profile"].get("format")=="narrado" else ". Brincadeira musical original em português."),weekly_slot(p["week"],kind),
+                m["file"],m["sha256"],dump(origin)))
+
+
+def fingerprint(path):
+    h=hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda:stream.read(1048576),b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def dispatch(agent):
+    with studio.database() as db:
+        rows=list(db.execute("""SELECT p.id,p.phase,j.paperclip_issue,j.coordenador_id,j.roteirista_id,j.produtor_id
+                 FROM packages p JOIN jobs j ON j.id=p.job WHERE p.claim='' AND j.paperclip_enabled=1
+                 AND p.phase IN ('writing','rendering','checking') ORDER BY p.id"""))
+    phases={"roteirista":"writing","produtor":"rendering","coordenador":"checking"}
+    for row in rows:
+        if row["phase"]!=phases.get(agent["role"]) or row[agent["role"]+"_id"]!=agent["id"] or not row["paperclip_issue"]:
+            continue
+        issue=studio.paperclip.api("/issues/"+row["paperclip_issue"],token=os.environ.get("PAPERCLIP_API_KEY"))
+        if issue.get("assigneeAgentId")==agent["paperclip_id"] and issue.get("status") in ("todo","in_progress"):
+            work(row["id"],agent["role"])
+
+
+def overview():
+    with studio.database() as db:
+        channels=[]
+        for c in db.execute("SELECT * FROM channels ORDER BY id"):
+            channels.append({**dict(c),"profile":json.loads(c["profile"]),
+                             "notice":studio.paperclip.setting(db,"channel_notice_"+str(c["id"]))})
+        packs=[dict(p) for p in db.execute("""SELECT p.id,p.channel,p.week,p.version,p.phase,p.error,p.elapsed,p.review_seconds,
+               j.topic,j.paperclip_issue FROM packages p JOIN jobs j ON j.id=p.job ORDER BY p.week DESC,p.id DESC""")]
+        return {"channels":channels,"packages":packs}
+
+
+def detail(ident):
+    with studio.database() as db:
+        p=package(db,ident)
+        spec=json.loads(p["spec"])
+        channel=dict(db.execute("SELECT * FROM channels WHERE id=?",(p["channel"],)).fetchone())
+        items=[]
+        for row in db.execute("""SELECT kind,version,status,title,description,slot,hash,origin,remote,error,metrics
+                               FROM pieces WHERE package=? ORDER BY kind DESC""",(ident,)):
+            items.append({**dict(row),"origin":json.loads(row["origin"]),"metrics":json.loads(row["metrics"])})
+        logrows=[dict(x) for x in db.execute("SELECT stamp,detail FROM package_history WHERE package=? ORDER BY id DESC",(ident,))]
+        sync=db.execute("SELECT sync_error FROM messages WHERE job=? AND pending=1 ORDER BY id LIMIT 1",(p["job"],)).fetchone()
+    path=directory(ident,p["version"])/"manifest.json"
+    return {"id":ident,"phase":p["phase"],"version":p["version"],"error":p["error"],"spec":spec,
+            "channel":channel,"items":items,"history":logrows,"elapsed":p["elapsed"],"review_seconds":p["review_seconds"],
+            "sync":(sync[0] or "Aguardando sincronização com o Paperclip.") if sync else "",
+            "manifest":json.loads(path.read_text(encoding="utf8")) if path.exists() else {}}
+
+
+def action(ident,op,data):
+    with studio.database() as db:
+        p=package(db,ident)
+        if data.get("version")!=p["version"]:
+            raise studio.Problem("A versão mudou. Atualize o pacote.",409)
+        if op=="retry":
+            phase=p["phase"].removeprefix("failed_")
+            role={"writing":"roteirista","rendering":"produtor","checking":"coordenador"}.get(phase)
+            if not role or p["claim"]:
+                raise studio.Problem("Etapa indisponível para retomada.",409)
+            db.execute("UPDATE packages SET phase=?,error='',recoveries=0,retry_after=0 WHERE id=?",(phase,ident))
+            handoff(db,ident,"Você",role,"Retomar a última etapa pendente.")
+            wake.set()
+            return {}
+        if p["phase"]!="review" and not (op=="revise" and p["phase"] in ("failed_checking","failed_rendering")):
+            raise studio.Problem("O pacote ainda está em produção.",409)
+        rows={r["kind"]:r for r in db.execute("SELECT * FROM pieces WHERE package=?",(ident,))}
+        if op=="revise":
+            spec=json.loads(p["spec"])
+            index=data.get("block")
+            if type(index) is not int or not 0<=index<len(spec["blocks"]):
+                raise studio.Problem("Selecione uma rodada.")
+            pause=float(data.get("pause",1))
+            if not 0.5<=pause<=3:
+                raise studio.Problem("A pausa deve ficar entre 0,5 e 3 segundos.")
+            affected=[k for k,r in rows.items() if index in json.loads(r["origin"])["indices"]]
+            if any(rows[k]["status"] in ACTIVE or rows[k]["remote"] or rows[k]["session"] for k in affected):
+                raise studio.Problem("Uma das peças afetadas já está em envio ou publicada.",409)
+            block=spec["blocks"][index]
+            block["pause"]=pause
+            block["speech"]=studio.clean(data.get("speech"),2500 if block.get("type")=="narrado" else 350,"fala revisada")
+            for kind in affected:
+                db.execute("UPDATE pieces SET status='adjustment',approval='' WHERE package=? AND kind=?",(ident,kind))
+            db.execute("UPDATE packages SET spec=?,version=version+1,phase='writing',recoveries=0,retry_after=0,error='' WHERE id=?",(dump(spec),ident))
+            handoff(db,ident,"Você","roteirista",f"Ajuste solicitado na rodada {index+1}. Peças afetadas: "+", ".join(affected))
+        elif op=="review":
+            channel=db.execute("SELECT * FROM channels WHERE id=?",(p["channel"],)).fetchone()
+            mode=data.get("mode")
+            if mode not in ("private","schedule"):
+                raise studio.Problem("Modo de envio inválido.")
+            decisions=data.get("pieces")
+            if not isinstance(decisions,list) or len(decisions)>3 or not decisions:
+                raise studio.Problem("Selecione as peças a verificar.")
+            for choice in decisions:
+                if not isinstance(choice,dict) or choice.get("kind") not in rows:
+                    raise studio.Problem("Peça inválida.")
+                old=rows[choice["kind"]]
+                if old["hash"]!=choice.get("hash") or old["status"] not in ("review","held","private","approved") or old["session"] and not old["remote"]:
+                    raise studio.Problem("A peça mudou ou está em envio.",409)
+                if choice.get("hold"):
+                    if old["status"]!="private":
+                        db.execute("UPDATE pieces SET status='held',approval='' WHERE package=? AND kind=?",(ident,old["kind"]))
+                    continue
+                if not channel["destination"] or data.get("destination")!=channel["destination"]:
+                    raise studio.Problem("Conecte e confira o canal do YouTube antes de aprovar.",409)
+                if mode=="schedule" and not channel["private_ok"]:
+                    raise studio.Problem("Valide primeiro o upload privado do piloto.")
+                slot=datetime.fromisoformat(choice["slot"])
+                if slot.tzinfo is None or (mode=="schedule" and slot.timestamp()<=time.time()):
+                    raise studio.Problem("Escolha um horário futuro com fuso.")
+                title=studio.clean(choice["title"],100,"título")
+                desc=studio.clean(choice["description"],4900,"descrição")
+                proof={"hash":old["hash"],"version":old["version"],"title":title,"description":desc,
+                       "channel":channel["destination"],"slot":slot.isoformat(),"mode":mode,
+                       "kids":json.loads(p["spec"])["profile"]["kids"]}
+                prior=json.loads(old["approval"] or "{}")
+                proof["uploadTag"]=prior.get("uploadTag") or "corte-"+secrets.token_hex(16)
+                if old["kind"]=="episodio":
+                    manifest=directory(ident,old["version"])/"manifest.json"
+                    proof["coverHash"]=json.loads(manifest.read_text(encoding="utf8"))["coverHash"]
+                db.execute("""UPDATE pieces SET title=?,description=?,slot=?,status='approved',approval=?,error='',retry_at=0
+                              WHERE package=? AND kind=?""",(title,desc,slot.isoformat(),dump(proof),ident,old["kind"]))
+            seconds=max(0,min(int(data.get("review_seconds",0)),7200))
+            db.execute("UPDATE packages SET review_seconds=review_seconds+? WHERE id=?",(seconds,ident))
+            log(db,ident,"Verificação registrada. Destino: "+(channel["destination_name"] or "local"))
+        else:
+            raise studio.Problem("Operação indisponível.")
+    wake.set()
+    return {}
+
+
+def run():
+    from youtube_publish import tick
+    last_plan=0
+    while True:
+        try:
+            if time.time()-last_plan>60:
+                with studio.database() as db:
+                    channels=[r[0] for r in db.execute("SELECT id FROM channels WHERE active=1")]
+                for ident in channels:
+                    try:
+                        create_due(ident)
+                        notice=""
+                    except studio.Problem as exc:
+                        notice=str(exc)
+                    with studio.database() as db:
+                        db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)",("channel_notice_"+str(ident),notice))
+                last_plan=time.time()
+            with studio.database() as db:
+                rows=list(db.execute("""SELECT p.id,p.phase FROM packages p JOIN jobs j ON j.id=p.job
+                          WHERE j.paperclip_enabled=0 AND p.claim='' AND p.phase IN ('writing','rendering','checking')"""))
+                recover(db)
+            for row in rows:
+                work(row["id"],{"writing":"roteirista","rendering":"produtor","checking":"coordenador"}[row["phase"]])
+            tick()
+        except Exception as exc:
+            print("Fila semanal:",str(exc)[:300],flush=True)
+        wake.wait(5)
+        wake.clear()
+
+
+def recover(db):
+    roles={"writing":"roteirista","rendering":"produtor","checking":"coordenador"}
+    now=int(time.time())
+    for p in db.execute("SELECT * FROM packages WHERE retry_after>0 AND retry_after<=?",(now,)).fetchall():
+        phase=p["phase"].removeprefix("failed_")
+        db.execute("UPDATE packages SET phase=?,error='',retry_after=0 WHERE id=?",(phase,p["id"]))
+        handoff(db,p["id"],"coordenador",roles[phase],"Repetindo a etapa interrompida.")
+    for p in db.execute("SELECT * FROM packages WHERE claim!='' AND touched<?",(now-180,)).fetchall():
+        retry=p["phase"] in roles and p["recoveries"]<3
+        db.execute("UPDATE packages SET phase=?,claim='',recoveries=recoveries+1,error=? WHERE id=?",
+                   (p["phase"] if retry else "failed_"+p["phase"],"" if retry else "Etapa interrompida repetidamente.",p["id"]))
+        if retry:
+            handoff(db,p["id"],"coordenador",roles[p["phase"]],"Retomando a etapa após interrupção.")
+    pending=db.execute("""SELECT p.* FROM packages p JOIN jobs j ON j.id=p.job WHERE j.paperclip_enabled=1
+        AND p.claim='' AND p.phase IN ('writing','rendering','checking') AND p.last_dispatch<?
+        AND NOT EXISTS(SELECT 1 FROM messages WHERE job=p.job AND pending=1)
+        AND (p.phase!='rendering' OR NOT EXISTS(SELECT 1 FROM packages WHERE phase='rendering' AND claim!=''))""",(now-180,)).fetchall()
+    for p in pending:
+        handoff(db,p["id"],"coordenador",roles[p["phase"]],"Retomar a etapa pendente da fila.")
+

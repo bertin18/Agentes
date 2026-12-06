@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pacotes semanais · Corte</title><link rel="stylesheet" href="/style.css"><script src="/weekly.js" defer></script></head>
+<body><header><div class="wrap mast"><a class="brand" href="/#painel"><i aria-hidden="true"></i>Corte<span>/ Estúdio do YouTube</span></a><span class="host"><b></b> Sessão local</span></div></header>
+<nav aria-label="Navegação"><div class="wrap tabs"><a href="/#painel">Painel</a><a class="sel" href="/pacotes">Pacotes semanais</a><a href="/#setor/video">Produções</a><a href="/#equipe">Equipe</a></div></nav>
+<main class="wrap"><div class="page-heading"><div><h1>Pacotes semanais</h1><p class="lead">Episódio, cortes e agenda do canal.</p></div><button id="settings">Perfis e conexão</button></div>
+<div id="list"></div><section id="package" aria-label="Verificação do pacote"></section><p id="feedback" class="error" role="alert"></p></main>
+<dialog id="config"><form id="profile"><div class="row"><h2>Perfil do canal</h2><button type="button" id="close">Fechar</button></div>
+<label>Perfil<select name="id"></select></label><label>Nome do canal<input name="name" required maxlength="90"></label>
+<div class="grid2"><label>Nicho<input name="niche" required></label><label>Público<input name="audience" required></label></div>
+<label>Formato editorial<select name="format"><option value="ritmos">Brincadeiras musicais infantis</option><option value="narrado">Série narrada com referências próprias</option></select></label>
+<div id="sources" hidden><label><input type="checkbox" name="kids"> Conteúdo destinado a crianças</label><label>Catálogo de pautas (JSON)<textarea name="catalog" rows="6"></textarea></label><p class="meta">Informe título, objetivo, referência, blocos narrados e dois índices de corte por pauta. O LEIA-ME inclui o modelo.</p></div>
+<label>Identidade visual<input name="identity" required></label><label>Custo de operação por hora (R$)<input name="hourly_cost" type="number" min="0" max="10000" step=".01"></label>
+<label class="perm">Produzir semanalmente<input type="checkbox" name="active"></label><button type="submit">Salvar perfil</button></form>
+<hr><form id="oauth"><h2>Conexão com YouTube</h2><p id="account"></p><label>Cliente OAuth do Google (JSON de aplicativo para computador)<input name="client" type="file" accept=".json,application/json"></label>
+<label class="perm">Consultar receita estimada<input name="revenue" type="checkbox"></label><button type="submit">Autorizar no Google</button></form><p class="error" id="configError" role="alert"></p></dialog>
+</body></html>

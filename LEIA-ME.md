@@ -1,0 +1,47 @@
+# Corte · Empresa de agentes
+
+Painel local de produção para YouTube e Shorts, com roteiro, revisão e montagem. Filtre a fila por formato e etapa ou abra a biblioteca para consultar as produções anteriores. Requer Python 3.9 ou superior e Chrome ou Edge atual. O servidor usa apenas a biblioteca padrão do Python.
+
+## Abrir
+
+Extraia o ZIP em uma pasta onde você possa gravar arquivos. No Windows, dê dois cliques em **Iniciar.cmd**. No Ubuntu, abra o terminal nessa pasta e execute `python3 server.py --open`. Endereço padrão: `http://127.0.0.1:8765`. No Windows, também é possível usar `py -3 server.py --open`. Mantenha o terminal aberto enquanto usa o estúdio. Ctrl+C encerra o servidor.
+
+## Primeira produção
+
+1. No **Painel**, escolha **Criar vídeo** para YouTube horizontal ou **Criar Short** para o formato vertical. Escolha 12, 20 ou 30 segundos. O briefing tem um campo opcional para referências. Ao indicar um link, descreva o trecho relevante para o roteirista.
+2. Escreva o gancho no campo de tema. No molde local, a primeira linha das notas vira o contexto e as linhas seguintes viram a revelação. Use frases curtas. O molde limita cada cena a 135 caracteres. É possível selecionar uma foto para usar como fundo.
+3. Abra a produção, revise as quatro cenas e clique em **Aprovar e montar**. Mantenha a aba visível durante a exportação. Se fechar a aba, a sessão de montagem expira em até 75 segundos e o roteiro volta para revisão.
+4. Veja o resultado e baixe o arquivo. A saída é um vídeo silencioso com texto animado em 1280 × 720 para YouTube ou 720 × 1280 para Shorts, Reels e TikTok. O navegador dá preferência a MP4 e usa WebM quando o codificador MP4 estiver indisponível.
+
+Exemplo de briefing para um vídeo sobre montagem:
+
+- **Tema** · Como criar suspense com dois planos?
+- **Primeira linha** · Mostre uma porta fechada e segure o plano por um instante.
+- **Segunda linha** · Corte para a reação de quem ouve a maçaneta girar.
+
+## Produção com Paperclip
+
+No Windows, execute `Iniciar-Paperclip.cmd` e mantenha o terminal aberto. Ele usa o pacote oficial `paperclipai@2026.1202.0`, Node.js 24.11+ e PostgreSQL embutido. O primeiro download exige internet. No Ubuntu, na pasta do projeto, execute `npx --yes paperclipai@2026.1202.0 run --bind loopback --data-dir ./dados/paperclip`. A interface do Paperclip fica em `http://127.0.0.1:3100`. Inicie o Corte com `Iniciar.cmd` ou `python3 server.py --open`.
+
+Em **Vídeo**, use **Conectar Paperclip local** uma vez. O Corte cria uma empresa própria e passa a encaminhar cada novo briefing a uma tarefa do Paperclip. O roteirista executa pelo adaptador de processo do Paperclip e usa o molde ou o modelo local selecionado no briefing. As opções de execução de cada agente continuam em **Equipe**. Mantenha os dois servidores em execução. Use o usuário local confiável do Paperclip ou defina `CORTE_PAPERCLIP_TOKEN` com um token de operador no ambiente do servidor Corte para uma instância local autenticada.
+
+Na produção, **Pedir ajuste** encaminha a orientação ao roteirista. No molde, selecione a cena e informe a nova fala. Com Ollama, descreva a mudança para uma cena ou para o roteiro completo. Compare as versões e use **Aprovar e montar** para enviar a versão escolhida pela revisão (a atual) ao navegador. A entrega do arquivo conclui a tarefa no Paperclip. Para usar uma observação feita na tarefa, clique em **Consultar comentários no Paperclip** e **Usar no pedido de ajuste**.
+
+Se o Paperclip parar, as mensagens ficam no SQLite e o Corte tenta enviá-las novamente. A tela da produção mostra a sincronização pendente. As produções anteriores à conexão continuam acessíveis. Ao copiar o projeto, trate a pasta `dados/paperclip` como privada, pois contém o banco e as chaves da instância. [API de tarefas do Paperclip](https://docs.paperclip.ing/reference/api/issues/)
+
+## Escrever com IA local
+
+O coordenador distribui o briefing por regras e o produtor renderiza as cenas no navegador. O roteirista tem dois modos: um molde determinístico e um modelo de linguagem via Ollama. Para usar o segundo, instale o [Ollama](https://ollama.com/), inicie o serviço local e instale um modelo de texto compatível com sua máquina (por exemplo, `ollama pull qwen2.5:3b`). O download inicial exige internet.
+
+Em **Equipe**, abra o roteirista titular, clique em **Editar agente** e autorize a conexão local com Ollama. Em **Novo vídeo**, escolha o modelo instalado. O servidor envia o tema, as notas, o destino e a duração ao endereço fixo `127.0.0.1:11434`. A imagem de fundo é processada no navegador. O modo de IA registra falhas de conexão ou de formato do roteiro e oferece nova tentativa. Documentação das APIs: [modelos instalados](https://docs.ollama.com/api/tags) e [geração](https://docs.ollama.com/api/generate).
+
+## Gerenciamento
+
+Na **Visão geral**, acompanhe tarefas em andamento, roteiros aguardando aprovação e falhas. Use **Novo setor** para cadastrar uma área em preparação. Em **Equipe**, abra um agente para ver sua função, tarefas atuais, última atividade e ferramentas autorizadas.
+
+Use **Cadastrar agente** para criar um Coordenador, Roteirista ou Produtor de vídeo. Marque **Usar em novas produções** para substituir o titular da função. Produções anteriores continuam vinculadas aos agentes originais. As permissões são verificadas pelo servidor. Uma chamada ao modelo que já foi enviada pode terminar. Ao desativar o produtor, o servidor recusa o próximo sinal de atividade ou o salvamento do arquivo.
+
+A pasta **dados** guarda a base SQLite, as fotos e os vídeos. Faça uma cópia dessa pasta com o servidor encerrado para manter um backup. Na primeira abertura da nova versão, o servidor associa as produções antigas e seus eventos ao setor de Vídeo e incorpora as permissões anteriores à equipe inicial. A página **Atividade** mostra os últimos 150 eventos e permite filtrar por setor e agente. O endereço do painel aceita conexões de loopback. Para usar no navegador do seu PC com o servidor no mini PC, faça um túnel SSH: `ssh -L 8765:127.0.0.1:8765 usuario@ip-do-mini-pc`, depois abra o endereço padrão no seu PC. Nesse modo, o navegador do PC renderiza e o mini PC armazena o arquivo.
+
+Execute `python -B -m unittest -v` para verificar a migração, as permissões e o fluxo de vídeo em bases temporárias.
+

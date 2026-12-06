@@ -1,0 +1,153 @@
+import json
+import tempfile
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime,timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+import server
+import weekly
+import youtube_publish as yt
+
+
+class WeeklyTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        override=patch.object(server,"DATA",Path(self.tmp.name))
+        override.start()
+        self.addCleanup(override.stop)
+        server.setup()
+        self.now=datetime(2030,5,1,9,tzinfo=weekly.ZONE)
+        self.pid=weekly.create_due(1,self.now)
+
+    def row(self,kind="corte1"):
+        with server.database() as db:
+            return dict(db.execute("""SELECT x.*,p.channel,c.destination,c.private_ok FROM pieces x JOIN packages p ON p.id=x.package
+                JOIN channels c ON c.id=p.channel WHERE package=? AND kind=?""",(self.pid,kind)).fetchone())
+
+    def prepare(self):
+        weekly.work(self.pid,"roteirista")
+        p=weekly.detail(self.pid)
+        folder=weekly.directory(self.pid,1)
+        (folder/"capa.jpg").write_bytes(b"cover")
+        outputs={}
+        for i,kind in enumerate(weekly.NAMES):
+            path=folder/(kind+".mp4")
+            path.write_bytes(kind.encode())
+            outputs[kind]={"file":path.name,"sha256":weekly.fingerprint(path),"seconds":540 if i==0 else 35,
+                "width":1280 if i==0 else 720,"height":720 if i==0 else 1280,"peak":.7,
+                "start":0 if not i else 35*i,"indices":list(range(13)) if not i else [p["spec"]["cuts"][i-1]]}
+        manifest={"outputs":outputs,"specHash":weekly.episode.digest(p["spec"]),"coverHash":weekly.fingerprint(folder/"capa.jpg")}
+        (folder/"manifest.json").write_text(json.dumps(manifest),encoding="utf8")
+        with server.database() as db:
+            db.execute("UPDATE packages SET phase='checking' WHERE id=?",(self.pid,))
+        weekly.work(self.pid,"coordenador")
+        self.assertEqual(weekly.detail(self.pid)["phase"],"review")
+
+    def decision(self,kind="corte1",mode="private",hold=False,**options):
+        p=self.row(kind)
+        choice={k:p[k] for k in ("kind","title","description","slot","hash")}
+        weekly.action(self.pid,"review",{"version":1,"mode":mode,"destination":"UC-test",
+            "pieces":[{**choice,"hold":hold,**options}]})
+
+    def connect(self):
+        with server.database() as db:
+            db.execute("UPDATE channels SET destination='UC-test' WHERE id=1")
+
+    def test_calendar_dedup_writer_and_recovery(self):
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            ids=list(pool.map(lambda _: weekly.create_due(1,self.now),range(6)))
+        self.assertEqual(set(ids),{self.pid})
+        with server.database() as db:
+            db.execute("UPDATE packages SET claim='dead',touched=0")
+            weekly.recover(db)
+        weekly.work(self.pid,"roteirista")
+        self.assertEqual(len(weekly.detail(self.pid)["spec"]["blocks"]),13)
+        server.setup()
+        later=weekly.create_due(1,self.now+timedelta(days=7))
+        self.assertNotEqual(weekly.detail(self.pid)["spec"]["theme"],weekly.detail(later)["spec"]["theme"])
+
+    def test_narrated_profile_and_reference_needed(self):
+        profile={"active":True,"format":"narrado","name":"História","catalog":[]}
+        channel=weekly.profile_action(profile)["id"]
+        with self.assertRaisesRegex(server.Problem,"referência"):
+            weekly.create_due(channel,self.now)
+        source={"title":"Uma viagem","reference":"Acervo próprio","goal":"Conhecer a rota","cuts":[0,2],
+                "blocks":[{"heading":str(i),"speech":"Uma explicação"} for i in range(3)]}
+        weekly.profile_action({**profile,"id":channel,"catalog":[source]})
+        ident=weekly.create_due(channel,self.now)
+        weekly.work(ident,"roteirista")
+        self.assertFalse(weekly.detail(ident)["spec"]["profile"]["kids"])
+        self.assertEqual(weekly.detail(ident)["spec"]["reference"],"Acervo próprio")
+        with self.assertRaisesRegex(server.Problem,"referência"):
+            weekly.create_due(channel,self.now+timedelta(days=8))
+
+    def test_revision_retains_unaffected_cut_and_rejects_stale_review(self):
+        self.prepare()
+        self.decision("corte2",hold=True)
+        weekly.action(self.pid,"revise",{"version":1,"block":2,"speech":"Vamos bater palmas.","pause":2})
+        self.assertEqual(self.row("episodio")["status"],"adjustment")
+        self.assertEqual(self.row("corte1")["status"],"adjustment")
+        self.assertEqual(self.row("corte2")["status"],"held")
+        with self.assertRaisesRegex(server.Problem,"versão"):
+            self.decision()
+        self.assertEqual(self.row("corte2")["version"],1)
+
+    def test_approval_target_private_gate_integrity_and_schedule(self):
+        self.prepare()
+        with self.assertRaisesRegex(server.Problem,"Conecte"):
+            self.decision()
+        self.connect()
+        with self.assertRaisesRegex(server.Problem,"privado"):
+            self.decision(mode="schedule")
+        self.decision("episodio")
+        row=self.row("episodio")
+        self.assertIn("coverHash",json.loads(row["approval"]))
+        (weekly.directory(self.pid,1)/"capa.jpg").write_bytes(b"modified")
+        with patch.object(yt,"access",return_value="local"),patch.object(yt,"verify_target"),patch.object(yt,"upload") as upload:
+            yt.tick()
+            upload.assert_not_called()
+        self.assertEqual(self.row("episodio")["status"],"upload_error")
+        self.decision()
+        row=self.row()
+        yt.change(row,remote="yt1",status="confirming")
+        response={"items":[{"snippet":{"channelId":"UC-test","title":row["title"],"description":row["description"]},
+                            "status":{"privacyStatus":"private","uploadStatus":"processed","selfDeclaredMadeForKids":True}}]}
+        with patch.object(yt,"access",return_value="local"),patch.object(yt,"verify_target"),patch.object(yt,"google",return_value=response):
+            yt.tick()
+        self.assertEqual(self.row()["status"],"private")
+        with self.assertRaisesRegex(server.Problem,"futuro"):
+            self.decision(mode="schedule",slot="2000-01-01T10:00:00-03:00")
+        self.decision(mode="schedule")
+        self.assertEqual(self.row()["remote"],"yt1")
+
+    def test_interrupted_final_chunk_reuses_remote_video(self):
+        self.prepare()
+        self.connect()
+        self.decision()
+        row=self.row()
+        proof=json.loads(row["approval"])
+        file=weekly.directory(self.pid,1)/row["media"]
+        location="https://www.googleapis.com/upload/session"
+        calls=[(200,{"Location":location},b""),(308,{},b""),yt.GoogleError(503,"Interrompido")]
+        with patch.object(yt,"http",side_effect=calls), self.assertRaises(yt.GoogleError):
+            yt.upload(row,proof,"token",file)
+        row=self.row()
+        self.assertEqual(row["session"],location)
+        self.assertEqual(row["final_attempt"],1)
+        with patch.object(yt,"http",return_value=(201,{},b'{"id":"same"}')) as wire:
+            self.assertEqual(yt.upload(row,proof,"token",file),"same")
+            self.assertEqual(wire.call_count,1)
+        responses=[{"items":[{"contentDetails":{"relatedPlaylists":{"uploads":"uploads"}}}]},
+                   {"items":[{"contentDetails":{"videoId":"same"}}]},
+                   {"items":[{"id":"same","snippet":{"channelId":"UC-test","tags":[proof["uploadTag"]]}}]}]
+        with patch.object(yt,"http",side_effect=yt.GoogleError(410,"expirado")),patch.object(yt,"google",side_effect=responses):
+            self.assertEqual(yt.upload(row,proof,"token",file),"same")
+
+
+if __name__=="__main__":
+    unittest.main()
+
