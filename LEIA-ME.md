@@ -45,3 +45,37 @@ A pasta **dados** guarda a base SQLite, as fotos e os vídeos. Faça uma cópia 
 
 Execute `python -B -m unittest -v` para verificar a migração, as permissões e o fluxo de vídeo em bases temporárias.
 
+
+## Equipe de crescimento no Paperclip
+
+O arquivo `equipe_paperclip.py` cria no Paperclip, dentro da empresa do Corte, duas equipes que trabalham por tarefas e rotinas:
+
+| Agente | Função | Rotina |
+|---|---|---|
+| Analista de métricas | Lê o relatório semanal de cada vídeo e recomenda o que mudar nas próximas pautas. | Recebe a tarefa toda segunda-feira. |
+| Coletor de métricas | Agente técnico: lê as métricas do banco do Corte e abre a tarefa do analista. | Segunda-feira, 8h (São Paulo). |
+| Líder de pesquisa de nichos | Divide a pesquisa entre os três pesquisadores e monta o ranking de nichos. | Quarta-feira, 9h (São Paulo). |
+| Pesquisador de demanda | Volume de busca, tendências e sazonalidade. | Recebe subtarefas do líder. |
+| Analista de concorrência e RPM | Concorrentes, frequência de publicação, RPM e CPM estimados. | Recebe subtarefas do líder. |
+| Analista de políticas e risco | Regras de monetização, conteúdo infantil, direitos autorais e voz sintética. | Recebe subtarefas do líder. |
+
+Com o Paperclip e o Corte abertos e o Paperclip já conectado no painel, execute na pasta do projeto:
+
+```
+py -3 equipe_paperclip.py criar
+```
+
+O comando pode ser repetido: ele só cria o que falta. Os agentes que pensam (analista, líder e pesquisadores) usam o adaptador `claude_local`. Para usar outro, informe o nome no fim do comando, por exemplo `py -3 equipe_paperclip.py criar codex_local`. Depois, em cada agente no Paperclip, configure a chave do provedor em **Environment variables** (`ANTHROPIC_API_KEY` para `claude_local`). Para conferir os números que o analista vai receber, execute `py -3 equipe_paperclip.py relatorio`.
+
+## Acesso pelo celular com login (Tailscale)
+
+O Paperclip tem login próprio e pode ser acessado pela rede privada do Tailscale, sem abrir portas na internet. O painel do Corte continua restrito a este PC.
+
+1. Instale o [Tailscale](https://tailscale.com/download) no PC e no celular e entre com a mesma conta.
+2. Feche o `Iniciar-Paperclip.cmd`. Na pasta do projeto, execute `npx --yes paperclipai@2026.1202.0 configure --section server --data-dir dados\paperclip` e escolha o modo **authenticated** com exposição **private**.
+3. Libere o nome do PC na rede Tailscale (aparece no aplicativo do Tailscale): `npx --yes paperclipai@2026.1202.0 allowed-hostname NOME-DO-PC.SUA-REDE.ts.net --data-dir dados\paperclip`.
+4. Abra o `Iniciar-Paperclip.cmd`. O terminal mostra um endereço `board-claim`. Abra esse endereço, crie sua conta e clique em **Claim ownership**.
+5. Crie uma chave para o Corte: `npx --yes paperclipai@2026.1202.0 auth login --data-dir dados\paperclip` e depois `npx --yes paperclipai@2026.1202.0 token board create --name corte --never-expires --data-dir dados\paperclip`. Copie o token mostrado (ele aparece uma única vez) para o arquivo `dados\paperclip-token.txt`, sozinho na primeira linha. O `Iniciar.cmd` lê esse arquivo.
+6. Reinicie o Corte. No celular, abra `http://NOME-DO-PC.SUA-REDE.ts.net:3100`.
+
+Para conferir: `npx --yes paperclipai@2026.1202.0 doctor --data-dir dados\paperclip`. A pasta `dados` não vai para o GitHub, então o token fica só neste PC. [Login de vários usuários](https://docs.paperclip.ing/how-to/enable-multi-user-login/) · [Acesso privado com Tailscale](https://docs.paperclip.ing/reference/deploy/tailscale-private-access/)
