@@ -1,4 +1,4 @@
-"""Worker local de mídia. Chamado em processo separado, sem navegador."""
+"""Processo local de mídia. Executado separadamente, sem navegador."""
 import hashlib
 import io
 import json

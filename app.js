@@ -77,7 +77,7 @@ function detail(j){
 function nextAction(j){
   const name=id=>esc(state.agents.find(a=>a.id===id)?.name);
   return ({writing:name(j.roteirista_id)+" prepara o roteiro",review:"Você revisa o roteiro",
-    rendering:name(j.produtor_id)+" monta o vídeo",done:"Vídeo disponível para download",
+    rendering:name(j.produtor_id)+" monta o vídeo",done:"Vídeo disponível para baixar",
     failed:"Você pode retomar a escrita"})[j.state];
 }
 

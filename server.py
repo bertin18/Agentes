@@ -421,14 +421,14 @@ def create_job(data):
 def current(db, ident):
     row = db.execute("SELECT * FROM jobs WHERE id=?", (ident,)).fetchone()
     if not row:
-        raise Problem("Projeto não encontrado.", 404)
+        raise Problem("Produção não encontrada.", 404)
     return row
 
 
 def check_lease(job, token):
     if (job["state"] != "rendering" or token != job["token"]
             or job["touched"] < int(time.time()) - LEASE_SECONDS):
-        raise Problem("A sessão de renderização terminou.", 409)
+        raise Problem("A sessão de montagem terminou.", 409)
 
 
 def save_media(destination, content):
@@ -453,7 +453,7 @@ def job_action(ident, action, data):
         job = current(db, ident)
         if action in ("save", "approve", "revise"):
             if job["state"] != "review":
-                raise Problem("A etapa já mudou. Atualize o projeto.", 409)
+                raise Problem("A etapa já mudou. Atualize a produção.", 409)
             version = data.get("version")
             if version is None and action != "revise" and (job["version"] == 1 or data.get("script") == json.loads(job["script"])):
                 version = job["version"]  # Compatibilidade com a primeira versão do painel.
@@ -646,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             port = self.server.server_port
             if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
-                raise Problem("Acesso local apenas.", 403)
+                raise Problem("Apenas acesso local.", 403)
             path = urlsplit(self.path).path
             if post:
                 if self.headers.get("X-Studio-Token") != TOKEN:
@@ -748,7 +748,7 @@ class Handler(BaseHTTPRequestHandler):
             name = f"{ident}.{ext}"
             save_media(DATA / name, content)
             db.execute("UPDATE jobs SET state='done',token='',file=?,error='' WHERE id=?", (name, ident))
-            agent_event(db, ident, producer, f"Vídeo {ext.upper()} salvo. Disponível para download.")
+            agent_event(db, ident, producer, f"Vídeo {ext.upper()} salvo. Disponível para baixar.")
             message(db, job, producer["name"], "Você", f"Vídeo final entregue: {name}.", "done")
         return {"file":name}
 

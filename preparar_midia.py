@@ -1,4 +1,4 @@
-"""Prepara o runtime isolado, a voz e os binários de mídia do Corte."""
+"""Prepara o ambiente Python isolado, a voz e os binários de mídia do Corte."""
 from pathlib import Path
 import os
 import shutil
@@ -29,7 +29,7 @@ def download(url, path, expected):
         with urllib.request.urlopen(url,timeout=90) as response,part.open("wb") as target:
             shutil.copyfileobj(response,target)
         if expected and fingerprint(part)!=expected:
-            raise RuntimeError("O download diverge do hash esperado: "+path.name)
+            raise RuntimeError("O arquivo baixado diverge do hash esperado: "+path.name)
         part.replace(path)
     finally:
         part.unlink(missing_ok=True)

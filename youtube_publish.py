@@ -1,4 +1,4 @@
-"""OAuth de desktop e envio retomável. Somente peças aprovadas entram na fila."""
+"""Autorização OAuth para aplicativo de computador e envio retomável. Somente peças aprovadas entram na fila."""
 import base64
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -151,7 +151,7 @@ def request_session(row,proof,token,size):
          "X-Upload-Content-Type":"video/mp4","X-Upload-Content-Length":str(size)})
     session=headers["Location"]
     if urlsplit(session).scheme!="https" or not (urlsplit(session).hostname or "").endswith(".googleapis.com"):
-        raise GoogleError(400,"O destino de upload recebido é inválido.")
+        raise GoogleError(400,"O endereço de envio recebido é inválido.")
     change(row,session=session,status="uploading")
     return session
 
@@ -186,7 +186,7 @@ def upload(row,proof,token,file):
     if status in (200,201):
         return json.loads(body)["id"]
     if status!=308:
-        raise GoogleError(409,"Estado de upload desconhecido.")
+        raise GoogleError(409,"Estado do envio desconhecido.")
     match=re.fullmatch(r"bytes=0-(\d+)",reply.get("Range",""))
     start=int(match[1])+1 if match else 0
     if start>=size:
@@ -200,7 +200,7 @@ def upload(row,proof,token,file):
     if status in (200,201):
         return json.loads(body)["id"]
     if status!=308:
-        raise GoogleError(409,"Resposta de upload inesperada.")
+        raise GoogleError(409,"Resposta inesperada do envio.")
     return ""
 
 

@@ -375,7 +375,7 @@ def action(ident,op,data):
                 if not channel["destination"] or data.get("destination")!=channel["destination"]:
                     raise studio.Problem("Conecte e confira o canal do YouTube antes de aprovar.",409)
                 if mode=="schedule" and not channel["private_ok"]:
-                    raise studio.Problem("Valide primeiro o upload privado do piloto.")
+                    raise studio.Problem("Valide primeiro o envio privado do piloto.")
                 slot=datetime.fromisoformat(choice["slot"])
                 if slot.tzinfo is None or (mode=="schedule" and slot.timestamp()<=time.time()):
                     raise studio.Problem("Escolha um horário futuro com fuso.")

@@ -1,4 +1,4 @@
-"""Ponto de entrada do adaptador process do Paperclip para os agentes de vídeo."""
+"""Ponto de entrada do adaptador "process" do Paperclip para os agentes de vídeo."""
 import os
 
 import paperclip_bridge

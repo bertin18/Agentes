@@ -21,7 +21,7 @@ Exemplo de briefing para um vídeo sobre montagem:
 
 ## Produção com Paperclip
 
-No Windows, execute `Iniciar-Paperclip.cmd` e mantenha o terminal aberto. Ele usa o pacote oficial `paperclipai@2026.1202.0`, Node.js 24.11+ e PostgreSQL embutido. O primeiro download exige internet. No Ubuntu, na pasta do projeto, execute `npx --yes paperclipai@2026.1202.0 run --bind loopback --data-dir ./dados/paperclip`. A interface do Paperclip fica em `http://127.0.0.1:3100`. Inicie o Corte com `Iniciar.cmd` ou `python3 server.py --open`.
+No Windows, execute `Iniciar-Paperclip.cmd` e mantenha o terminal aberto. Ele usa o pacote oficial `paperclipai@2026.1202.0`, Node.js 24.11+ e PostgreSQL embutido. Na primeira execução, é preciso estar conectado à internet para baixar o pacote. No Ubuntu, na pasta do projeto, execute `npx --yes paperclipai@2026.1202.0 run --bind loopback --data-dir ./dados/paperclip`. A interface do Paperclip fica em `http://127.0.0.1:3100`. Inicie o Corte com `Iniciar.cmd` ou `python3 server.py --open`.
 
 Em **Vídeo**, use **Conectar Paperclip local** uma vez. O Corte cria uma empresa própria e passa a encaminhar cada novo briefing a uma tarefa do Paperclip. O roteirista executa pelo adaptador de processo do Paperclip e usa o molde ou o modelo local selecionado no briefing. As opções de execução de cada agente continuam em **Equipe**. Mantenha os dois servidores em execução. Use o usuário local confiável do Paperclip ou defina `CORTE_PAPERCLIP_TOKEN` com um token de operador no ambiente do servidor Corte para uma instância local autenticada.
 
@@ -31,7 +31,7 @@ Se o Paperclip parar, as mensagens ficam no SQLite e o Corte tenta enviá-las no
 
 ## Escrever com IA local
 
-O coordenador distribui o briefing por regras e o produtor renderiza as cenas no navegador. O roteirista tem dois modos: um molde determinístico e um modelo de linguagem via Ollama. Para usar o segundo, instale o [Ollama](https://ollama.com/), inicie o serviço local e instale um modelo de texto compatível com sua máquina (por exemplo, `ollama pull qwen2.5:3b`). O download inicial exige internet.
+O coordenador distribui o briefing por regras e o produtor monta as cenas no navegador. O roteirista tem dois modos: um molde determinístico e um modelo de linguagem via Ollama. Para usar o segundo, instale o [Ollama](https://ollama.com/), inicie o serviço local e instale um modelo de texto compatível com sua máquina (por exemplo, `ollama pull qwen2.5:3b`). Para baixar o modelo, é preciso estar conectado à internet.
 
 Em **Equipe**, abra o roteirista titular, clique em **Editar agente** e autorize a conexão local com Ollama. Em **Novo vídeo**, escolha o modelo instalado. O servidor envia o tema, as notas, o destino e a duração ao endereço fixo `127.0.0.1:11434`. A imagem de fundo é processada no navegador. O modo de IA registra falhas de conexão ou de formato do roteiro e oferece nova tentativa. Documentação das APIs: [modelos instalados](https://docs.ollama.com/api/tags) e [geração](https://docs.ollama.com/api/generate).
 
@@ -41,7 +41,7 @@ Na **Visão geral**, acompanhe tarefas em andamento, roteiros aguardando aprova�
 
 Use **Cadastrar agente** para criar um Coordenador, Roteirista ou Produtor de vídeo. Marque **Usar em novas produções** para substituir o titular da função. Produções anteriores continuam vinculadas aos agentes originais. As permissões são verificadas pelo servidor. Uma chamada ao modelo que já foi enviada pode terminar. Ao desativar o produtor, o servidor recusa o próximo sinal de atividade ou o salvamento do arquivo.
 
-A pasta **dados** guarda a base SQLite, as fotos e os vídeos. Faça uma cópia dessa pasta com o servidor encerrado para manter um backup. Na primeira abertura da nova versão, o servidor associa as produções antigas e seus eventos ao setor de Vídeo e incorpora as permissões anteriores à equipe inicial. A página **Atividade** mostra os últimos 150 eventos e permite filtrar por setor e agente. O endereço do painel aceita conexões de loopback. Para usar no navegador do seu PC com o servidor no mini PC, faça um túnel SSH: `ssh -L 8765:127.0.0.1:8765 usuario@ip-do-mini-pc`, depois abra o endereço padrão no seu PC. Nesse modo, o navegador do PC renderiza e o mini PC armazena o arquivo.
+A pasta **dados** guarda a base SQLite, as fotos e os vídeos. Faça uma cópia dessa pasta com o servidor encerrado para manter uma cópia de segurança. Na primeira abertura da nova versão, o servidor associa as produções antigas e seus eventos ao setor de Vídeo e incorpora as permissões anteriores à equipe inicial. A página **Atividade** mostra os últimos 150 eventos e permite filtrar por setor e agente. O endereço do painel aceita conexões de loopback. Para usar no navegador do seu PC com o servidor no mini PC, faça um túnel SSH: `ssh -L 8765:127.0.0.1:8765 usuario@ip-do-mini-pc`, depois abra o endereço padrão no seu PC. Nesse modo, o navegador do PC monta o vídeo e o mini PC armazena o arquivo.
 
 Execute `python -B -m unittest -v` para verificar a migração, as permissões e o fluxo de vídeo em bases temporárias.
 
