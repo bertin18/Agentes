@@ -133,7 +133,7 @@ def ensure_team(cid, adapter):
                 "env": {"CORTE_DATA": str(server.DATA)}, "timeoutSec": 600})
         else:
             body.update(adapterType=adapter, capabilities=text.split("\n\n# ", 1)[1].split("\n", 1)[0],
-                        adapterConfig={"timeoutSec": 1800}, instructionsBundle={"files": {"AGENTS.md": text}})
+                        adapterConfig={"timeoutSec": 1800, **({"engine": "cli"} if adapter == "claude_local" else {})}, instructionsBundle={"files": {"AGENTS.md": text}})
         found[key] = paperclip_bridge.api(path, "POST", body)["id"]
         created.append(name)
     return found, created

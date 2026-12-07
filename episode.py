@@ -23,6 +23,12 @@ GESTURES = {
 INTRO = ["Escute primeiro e depois tente comigo.", "Vamos experimentar este som?",
          "Olhe a forma e escute o ritmo.", "Agora vamos brincar de eco.", "Vamos juntar os gestos."]
 RESPONSES = ["Sua vez!", "Pode começar!", "Agora é com você!"]
+# formato musical: falas curtas cantadas sobre a trilha, sem pausas em silêncio
+SING = {"clap": "bate palma", "foot": "pé no chão", "tap": "mão no joelho"}
+CALLS = ["Mais uma vez!", "Agora mais rápido!", "Escute e responda!", "Todo mundo junto!", "Vamos lá!"]
+CLOSINGS = ["Isso!", "Muito bem!", "Que som bonito!", "Arrasou!"]
+OPENING = "Olá! Hoje a música é "
+REFRAIN = ["Vem dançar com a gente!", "Todo mundo no ritmo!", "Que música bonita!"]
 
 
 def digest(obj):
@@ -61,7 +67,8 @@ def plan(profile, previous, week, idea=None):
     rng = random.Random(digest([week, profile["name"], title]))
     blocks = []
     for group, game in enumerate(games):
-        for turn in range(5 if group==1 else 4):
+        last = 4 if group==1 else 3
+        for turn in range(last+1):
             choices = ["clap", "tap", "foot"]
             first = choices[(group + turn) % 3]
             second = rng.choice([key for key in choices if key != first])
@@ -71,17 +78,25 @@ def plan(profile, previous, week, idea=None):
             beats = [*pattern, *pattern]
             if turn >= 3:
                 beats[6] = "rest" if group == 2 else second
-            instructions = ", depois ".join(GESTURES[key][1] for key in pattern)
-            blocks.append({"game":game, "round":turn+1, "beats":beats, "bpm":82+group*5+turn,
-                "speech":f"{game}. {INTRO[turn]} Para este ritmo, {instructions}.",
-                "response":RESPONSES[(group+turn)%3], "pause":1.1, "root":rng.choice([261.63,293.66,329.63]),
-                "closing":["Isso! Vamos descobrir outro ritmo.", "Escute como os dois sons conversam.",
-                           "Agora você já conhece esse ritmo."][(group+turn)%3]})
-    blocks[0]["speech"] = "Olá! Hoje vamos brincar de " + title.lower()+". "+blocks[0]["speech"]
-    blocks[-1]["closing"] = "Um último silêncio. Nossa brincadeira terminou. Até a próxima!"
+            if turn == 0:
+                speech = f"{game}! Escute e faça comigo: " + ", ".join(SING[key] for key in dict.fromkeys(pattern) if key != "rest") + "."
+            else:
+                speech = CALLS[(group + turn) % len(CALLS)]
+            block = {"game":game, "round":turn+1, "beats":beats, "bpm":108+group*3+turn, "style":"musical",
+                "speech":speech, "response":RESPONSES[(group+turn)%3], "pause":1.1,
+                "root":rng.choice([261.63,293.66,329.63]), "seed":rng.randrange(1 << 30),
+                "closing":CLOSINGS[(group+turn)%len(CLOSINGS)]}
+            if turn == last:
+                block["song"] = [game + "!", f"{SING[first].capitalize()}, {SING[first]},",
+                                 f"{SING[second].capitalize()} e {SING[first]}!", REFRAIN[group % len(REFRAIN)]]
+                block["song_beats"] = [first, second]
+            blocks.append(block)
+    blocks[0]["speech"] = OPENING + title + ". " + blocks[0]["speech"]
+    blocks[0]["intro"] = True
+    blocks[-1]["closing"] = "Nossa música terminou. Até a próxima!"
     cuts=[2,10]
     for i in cuts:
-        blocks[i]["speech"]=blocks[i]["game"]+". Escute o ritmo e faça seu eco depois de mim."
+        blocks[i]["speech"]=blocks[i]["game"]+"! Escute e faça o eco."
     return {"theme":title, "title":title, "goal":goal, "blocks":blocks, "cuts":cuts,
             "novelty":f"{goal}. Três jogos: "+", ".join(games)+".",
             "profile":profile, "week":week}
