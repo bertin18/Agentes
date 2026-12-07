@@ -541,14 +541,21 @@ def run():
     from youtube_publish import tick
     last_plan=0
     last_context=0
+    context_error=""
     while True:
         if time.time()-last_context>600:
             last_context=time.time()
             try:
                 import contexto
                 contexto.sync()
+                if context_error:
+                    print("Contexto do roteirista: Paperclip de volta, relatórios sincronizados.",flush=True)
+                context_error=""
             except Exception as exc:
-                print("Contexto do roteirista:",str(exc)[:300],flush=True)
+                # avisa uma vez por problema, em vez de repetir a cada 10 minutos
+                if str(exc)!=context_error:
+                    print("Contexto do roteirista:",str(exc)[:300],"(o aviso não se repete até mudar)",flush=True)
+                context_error=str(exc)
         try:
             if time.time()-last_plan>60:
                 with studio.database() as db:
