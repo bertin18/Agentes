@@ -204,6 +204,25 @@ def upload(row,proof,token,file):
     return ""
 
 
+def send_captions(token,remote,path):
+    """Envia a legenda em português uma única vez. Falhar aqui não impede a publicação do vídeo."""
+    if not path.exists():
+        return
+    try:
+        found=google(token,API+"/captions?"+urlencode({"part":"snippet","videoId":remote})).get("items",[])
+        if any(c["snippet"].get("name")=="Português (Corte)" for c in found):
+            return
+        boundary="corte"+secrets.token_hex(8)
+        meta=json.dumps({"snippet":{"videoId":remote,"language":"pt-BR","name":"Português (Corte)","isDraft":False}})
+        CRLF="\r\n"
+        body=(f"--{boundary}{CRLF}Content-Type: application/json; charset=UTF-8{CRLF}{CRLF}{meta}{CRLF}"
+              f"--{boundary}{CRLF}Content-Type: application/octet-stream{CRLF}{CRLF}").encode()+path.read_bytes()+f"{CRLF}--{boundary}--".encode()
+        http(UPLOAD+"/captions?"+urlencode({"part":"snippet","uploadType":"multipart"}),"POST",body,
+             {"Authorization":"Bearer "+token,"Content-Type":"multipart/related; boundary="+boundary})
+    except GoogleError as exc:
+        print("Legenda não enviada:",str(exc)[:200],flush=True)
+
+
 def verify_target(token,destination):
     ids=google(token,API+"/channels?part=id&mine=true").get("items",[])
     if [item["id"] for item in ids]!=[destination]:
@@ -243,6 +262,8 @@ def transmit(row):
             raise GoogleError(409,"O YouTube não confirmou o agendamento. Confira a visibilidade no Studio.")
         change(row,status="published" if meta["privacyStatus"]=="public" else "scheduled",error="",retry_at=time.time()+3600)
         return
+    if meta["privacyStatus"]=="private":
+        send_captions(token,remote,folder/(row["kind"]+".srt"))
     if row["kind"]=="episodio" and meta["privacyStatus"]=="private":
         if weekly.fingerprint(folder/"capa.jpg")!=proof.get("coverHash"):
             raise GoogleError(409,"Capa alterada após a aprovação.")

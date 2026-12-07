@@ -1,4 +1,5 @@
 """Processo local de mídia. Executado separadamente, sem navegador."""
+import difflib
 import hashlib
 import io
 import json
@@ -6,8 +7,10 @@ import math
 import os
 from pathlib import Path
 import shutil
+import re
 import subprocess
 import sys
+import unicodedata
 import wave
 
 import numpy as np
@@ -151,7 +154,7 @@ def score_musical(block, cache, folder):
 
     def say(text, at):
         data = voice_data(text, cache)
-        voices.append((at, data))
+        voices.append((at, data, text))
         return len(data)/RATE
 
     if block.get("intro"):
@@ -215,7 +218,7 @@ def score_musical(block, cache, folder):
                     place(music, tone(root*2**(PENTATONIC[note]/12), beat*.5, 5, .13, .5), i+half)
     duck = np.zeros(len(music))
     speech = np.zeros(len(music))
-    for at, data in voices:
+    for at, data, _ in voices:
         start = round(at*beat*RATE)
         end = min(len(music), start+len(data))
         speech[start:end] += data[:end-start]
@@ -235,6 +238,7 @@ def score_musical(block, cache, folder):
     with wave.open(str(folder/"mix.wav"), "wb") as wav:
         wav.setparams((1, 2, RATE, 0, "NONE", ""))
         wav.writeframes((mix*32767).round().astype("<i2").tobytes())
+    subtitles(folder, [(at*beat, at*beat+len(data)/RATE, text) for at, data, text in voices])
     out = []
     edges = []
     for at, kind, label, step in cues:
@@ -251,6 +255,75 @@ def score_musical(block, cache, folder):
     return out
 
 
+def subtitles(folder, spoken):
+    atomic_json(folder/"subs.json", [[round(a, 3), round(b, 3), t] for a, b, t in spoken])
+
+
+def stamp(seconds):
+    ms = round(seconds*1000)
+    return f"{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}"
+
+
+def write_srt(path, lines):
+    """Legenda SRT das falas e versos, com o tempo de cada voz no vídeo."""
+    text = "".join(f"{i}\n{stamp(a)} --> {stamp(max(b, a+1.2))}\n{t}\n\n" for i, (a, b, t) in enumerate(lines, 1))
+    path.write_text(text, encoding="utf8")
+
+
+def words(text):
+    text = unicodedata.normalize("NFKD", text.lower())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.findall(r"[a-z0-9]+", text)
+
+
+def spoken_texts(spec):
+    texts = []
+    for block in spec["blocks"]:
+        texts += [block.get("speech", ""), block.get("response", ""), block.get("closing", ""), *block.get("song", [])]
+    return list(dict.fromkeys(t for t in texts if t and t.strip()))
+
+
+def pronunciation(spec, cache):
+    """Transcreve cada fala sintetizada (sem a música) e compara com o roteiro.
+
+    Usa o faster-whisper, se estiver instalado no ambiente de mídia; sem ele, devolve None e o selo não aparece."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        return None
+    store = cache/"pronuncia.json"
+    known = json.loads(store.read_text(encoding="utf8")) if store.exists() else {}
+    model = None
+    checked, flagged = 0, []
+    for text in spoken_texts(spec):
+        key = digest([VOICE_HASH, text])
+        file = cache/(key+".wav")
+        if not file.exists():
+            continue
+        if key not in known:
+            if model is None:
+                model = WhisperModel(os.environ.get("CORTE_WHISPER", "base"), device="cpu", compute_type="int8",
+                                     download_root=str(RUNTIME/"whisper"))
+            with wave.open(str(file), "rb") as wav:
+                raw = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2").astype(np.float32)/32768
+            # o Whisper espera 16 kHz; a voz sai em 22 050 Hz
+            audio = np.interp(np.arange(0, len(raw), RATE/16000), np.arange(len(raw)), raw).astype(np.float32)
+            segments, _ = model.transcribe(audio, language="pt", beam_size=1, condition_on_previous_text=False)
+            known[key] = " ".join(s.text.strip() for s in segments)
+        heard = known[key]
+        expected, got = words(text), words(heard)
+        # compara letra a letra sem espaços: o reconhecedor às vezes junta palavras ("pé no chão" -> "penochão")
+        ratio = difflib.SequenceMatcher(None, "".join(expected), "".join(got)).ratio()
+        checked += 1
+        if ratio < .7:
+            flagged.append({"text": text, "heard": heard, "score": round(ratio, 2)})
+    atomic_json(store, known)
+    if not checked:
+        return None
+    return {"ok": not flagged, "checked": checked, "flagged": flagged[:30],
+            "summary": f"{checked-len(flagged)} de {checked} falas reconhecidas como escritas"}
+
+
 def score(block, cache, folder):
     if block.get("style") == "musical":
         return score_musical(block, cache, folder)
@@ -262,9 +335,16 @@ def score(block, cache, folder):
         cues.append({"kind":kind,"label":label,"frames":frames,"step":step})
     def silence(seconds):
         return np.zeros(round(RATE*seconds))
-    add("voice",block["game"],voice_data(block["speech"],cache))
+    spoken=[]
+    def speak(label, text):
+        start=sum(c["frames"] for c in cues)/FPS
+        data=voice_data(text,cache)
+        add("voice",label,data)
+        spoken.append((start,start+len(data)/RATE,text))
+    speak(block["game"],block["speech"])
     if block.get("type")=="narrado":
         add("rest",block["game"],silence(block["pause"]))
+        subtitles(folder,spoken)
         with wave.open(str(folder/"mix.wav"),"wb") as wav:
             wav.setparams((1,2,RATE,0,"NONE",""))
             wav.writeframes((np.concatenate(audio)*32767).round().astype("<i2").tobytes())
@@ -273,11 +353,12 @@ def score(block, cache, folder):
     for cycle in range(2):
         for i,kind in enumerate(block["beats"]):
             add(kind,GESTURES[kind][0],hit(kind,round(beat*RATE),block["root"]*(1,1.25,1.5,1.25)[i%4],i+cycle),i)
-        add("voice","Sua vez",voice_data(block["response"],cache))
+        speak("Sua vez",block["response"])
         add("rest","Experimente o ritmo",silence(block["pause"]))
         for i,kind in enumerate(block["beats"]):
             add(kind,"Sua vez",silence(beat),i)
-    add("voice","Muito bem",voice_data(block["closing"],cache))
+    speak("Muito bem",block["closing"])
+    subtitles(folder,spoken)
     mix=np.concatenate(audio)
     with wave.open(str(folder/"mix.wav"),"wb") as wav:
         wav.setparams((1,2,RATE,0,"NONE",""))
@@ -346,6 +427,89 @@ def art(size, block, cue, cover=False):
     return canvas
 
 
+COVER_STYLES = [
+    {"bg":"#f4b63c","ink":"#1d1b2e","accent":"#1d1b2e","shapes":("#e8553d","#2f8f83","#5b45b5"),"layout":"right"},
+    {"bg":"#1f6f78","ink":"#fffaf0","accent":"#ffd65c","shapes":("#ffd65c","#ff8a65","#c3b4f5"),"layout":"note"},
+    {"bg":"#5b45b5","ink":"#fffaf0","accent":"#dbf48f","shapes":("#dbf48f","#ffb84d","#7fd6c8"),"layout":"row"},
+]
+
+
+def wrap(draw, text, px, width):
+    """Quebra o título em até duas linhas, reduzindo a fonte se for preciso."""
+    while px > 40:
+        font = typeface(px)
+        words, lines, line = text.split(), [], ""
+        for word in words:
+            test = (line+" "+word).strip()
+            if draw.textlength(test, font=font) <= width or not line:
+                line = test
+            else:
+                lines.append(line)
+                line = word
+        lines.append(line)
+        if len(lines) <= 2 and all(draw.textlength(l, font=font) <= width for l in lines):
+            return font, lines
+        px -= 6
+    return typeface(40), [text]
+
+
+def shape(draw, kind, x, y, r, color):
+    if kind == "clap":
+        draw.ellipse((x-r, y-r, x+r, y+r), fill=color)
+    elif kind == "foot":
+        draw.polygon([(x, y-r), (x+r, y+r*.8), (x-r, y+r*.8)], fill=color)
+    else:
+        draw.rounded_rectangle((x-r, y-r, x+r, y+r), int(r*.3), fill=color)
+
+
+def cover(spec, variant, seconds):
+    """Capa 1280x720 com o título do episódio; três estilos originais para o dono escolher."""
+    style = COVER_STYLES[(variant-1) % len(COVER_STYLES)]
+    w, h = SIZE["long"]
+    canvas = Image.new("RGB", (w, h), style["bg"])
+    draw = ImageDraw.Draw(canvas)
+    title = spec["title"]
+    brand = spec["profile"].get("name", "")
+    kinds = ("clap", "foot", "tap")
+    if style["layout"] == "right":
+        for i, (kind, color) in enumerate(zip(kinds, style["shapes"])):
+            shape(draw, kind, int(w*.79+(i-1)*70), int(h*.30+i*150), 95-i*10, color)
+        font, lines = wrap(draw, title.upper(), 118, w*.6)
+        y = h*.5-len(lines)*font.size*.55
+        for line in lines:
+            draw.text((70, y), line, font=font, fill=style["ink"])
+            y += font.size*1.08
+    elif style["layout"] == "note":
+        x, y, r = int(w*.78), int(h*.62), 70
+        for dx in (-110, 40):
+            draw.ellipse((x+dx-r, y-int(r*.75), x+dx+r, y+int(r*.75)), fill=style["accent"])
+            draw.rectangle((x+dx+r-22, y-260, x+dx+r, y), fill=style["accent"])
+        draw.polygon([(x-110+r-22, y-260), (x+40+r, y-300), (x+40+r, y-230), (x-110+r-22, y-190)], fill=style["accent"])
+        for i, color in enumerate(style["shapes"]):
+            shape(draw, kinds[i], 90+i*70, 110, 24, color)
+        font, lines = wrap(draw, title, 112, w*.58)
+        y = h*.52-len(lines)*font.size*.55
+        for line in lines:
+            draw.text((70, y), line, font=font, fill=style["ink"])
+            y += font.size*1.08
+    else:
+        font, lines = wrap(draw, title.upper(), 120, w*.86)
+        y = h*.36-len(lines)*font.size*.55
+        for line in lines:
+            draw.text((w/2, y), line, font=font, fill=style["ink"], anchor="mt")
+            y += font.size*1.08
+        for i in range(5):
+            shape(draw, kinds[i % 3], int(w*(.18+i*.16)), int(h*.66), 52, style["shapes"][i % 3])
+    small = typeface(34)
+    draw.rounded_rectangle((44, h-92, 64+draw.textlength(brand, font=small), h-40), 14, fill=style["accent"])
+    draw.text((54, h-66), brand, font=small, fill=style["bg"], anchor="lm")
+    badge = f"{int(seconds//60)} min"
+    bw = draw.textlength(badge, font=small)+36
+    draw.rounded_rectangle((w-44-bw, 40, w-44, 92), 14, fill=style["ink"])
+    draw.text((w-44-bw/2, 66), badge, font=small, fill=style["bg"], anchor="mm")
+    return canvas
+
+
 def segment(folder, name, block, cues):
     output=folder/(name+"-cfr.mp4")
     if output.exists():
@@ -395,17 +559,19 @@ def render(spec, destination):
         folder=cache/digest([block,VOICE_HASH,"media-v1"])
         folder.mkdir(exist_ok=True)
         cuefile=folder/"cues.json"
-        if not cuefile.exists():
+        if not cuefile.exists() or not (folder/"subs.json").exists():
             atomic_json(cuefile,score(block,voice_cache,folder))
         cues=json.loads(cuefile.read_text(encoding="utf8"))
         segment(folder,"long",block,cues)
         if index in spec["cuts"]:
             segment(folder,"short",block,cues)
         seconds=sum(c["frames"] for c in cues)/FPS
-        blocks.append({"folder":folder,"start":round(elapsed,2),"seconds":seconds,"game":block["game"]})
+        blocks.append({"folder":folder,"start":round(elapsed,2),"seconds":seconds,"game":block["game"],
+                       "subs":json.loads((folder/"subs.json").read_text(encoding="utf8"))})
         elapsed+=seconds
         print(f"Bloco {index+1}/{len(spec['blocks'])}",flush=True)
     output={}
+    captions={}
     for name,indices in [("episodio",list(range(len(blocks)))),("corte1",[spec["cuts"][0]]),("corte2",[spec["cuts"][1]])]:
         print("Etapa: "+("montagem" if name=="episodio" else "shorts "+name[-1]),flush=True)
         orientation="long" if name=="episodio" else "short"
@@ -420,13 +586,28 @@ def render(spec, destination):
         duration=sum(blocks[i]["seconds"] for i in indices)
         output[name]={**validate(destination,file,SIZE[orientation],duration),"start":blocks[indices[0]]["start"],
                       "indices":indices,"file":file}
+        lines,offset=[],0.
+        for i in indices:
+            lines+=[(offset+a,offset+b,t) for a,b,t in blocks[i]["subs"]]
+            offset+=blocks[i]["seconds"]
+        write_srt(destination/(name+".srt"),lines)
+        captions[name]={"file":name+".srt","sha256":filehash(destination/(name+".srt")),"lines":len(lines)}
     print("Etapa: capa",flush=True)
-    caption=spec["profile"]["name"] if spec["profile"].get("format")=="narrado" else "Brincadeira de ritmo"
-    art(SIZE["long"],{"game":spec["title"]},{"kind":"clap","label":caption,"step":0},True).save(destination/"capa.jpg",quality=90)
-    atomic_json(destination/"manifest.json",{"outputs":output,"specHash":digest(spec),"chapters":[{k:v for k,v in b.items() if k!="folder"} for b in blocks],
+    covers=[]
+    for n in range(1,4):
+        cover(spec,n,output["episodio"]["seconds"]).save(destination/f"capa-{n}.jpg",quality=90)
+        covers.append({"file":f"capa-{n}.jpg","sha256":filehash(destination/f"capa-{n}.jpg")})
+    shutil.copyfile(destination/"capa-1.jpg",destination/"capa.jpg")
+    print("Etapa: pronuncia",flush=True)
+    try:
+        speech=pronunciation(spec,voice_cache)
+    except Exception as exc:
+        print("Pronúncia não conferida:",str(exc)[:300],flush=True)
+        speech=None
+    atomic_json(destination/"manifest.json",{"outputs":output,"specHash":digest(spec),"chapters":[{k:v for k,v in b.items() if k not in ("folder","subs")} for b in blocks],"captions":captions,
         "voice":VOICE_HASH,"modelRevision":"b9110752e0ab85cfcf6fc4606b9a08df4c5c1c25",
         "credits":"Voz Cadu, dataset CC0, base rdh CC0. Trilha, melodias e percussão originais sintetizadas e ilustrações originais do Corte. Fonte: "+(Path(font_file()).stem if font_file() else "padrão do Pillow (Aileron)")+".",
-        "coverHash":filehash(destination/"capa.jpg")})
+        "covers":covers,"pronunciation":speech,"coverChoice":1,"coverHash":filehash(destination/"capa.jpg")})
 
 
 if __name__=="__main__":

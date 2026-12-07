@@ -90,6 +90,13 @@ A aba **Pacotes semanais** (`/pacotes`) tem um menu lateral:
 
 Na edição de um pacote, o player tem abas para o episódio e os Shorts e botões que pulam para cada rodada. Em **Roteiro por rodada**, altere fala, andamento (BPM), pausa e versos do refrão, e comente cada rodada. Em **Pedido de alterações**, escreva o que quer mudar: **Produzir nova versão** refaz só as rodadas alteradas; **Só salvar o comentário** registra o pedido sem refazer o vídeo. Os comentários seguem para a equipe no Paperclip e os gerais entram na próxima pauta do roteirista com Claude.
 
+A produção também entrega:
+
+- **Três capas** (`capa-1.jpg` a `capa-3.jpg`) com o título do episódio. Escolha uma em **Capa do episódio**; a escolhida vira `capa.jpg` e vai para o YouTube. Depois que o episódio é aprovado para envio, mantenha-o em espera para trocar a capa.
+- **Legendas** (`episodio.srt`, `corte1.srt`, `corte2.srt`) com o tempo de cada fala e verso. O envio ao YouTube anexa a legenda em português; o link **Baixar legenda** fica em cada peça.
+- **Conferência de pronúncia**: cada fala sintetizada é transcrita sem a música e comparada com o roteiro. As que o reconhecimento entendeu diferente aparecem em **Pronúncia**, com atalho para a rodada. Usa o [faster-whisper](https://github.com/SYSTRAN/faster-whisper) no ambiente de mídia (`dados\runtime\Scripts\python.exe -m pip install faster-whisper`); o modelo `base` (cerca de 150 MB) é baixado na primeira vez para `dados\runtime\whisper`. Troque o modelo com `CORTE_WHISPER` (por exemplo `small`). Sem o pacote, a conferência é pulada.
+- **Agente de agenda**: com pelo menos 3 peças publicadas e medidas em 7 dias, escolhe o dia e a hora com a melhor média de visualizações. Antes disso, usa o padrão (sábado 10h para o episódio, terça e quinta 10h para os Shorts) e explica o motivo na **Agenda**.
+
 O canal musical usa o formato `musical`: trilha original contínua (bateria, baixo, acordes e melodia), falas curtas por cima da música, três chamadas e respostas por rodada e um refrão no fim de cada jogo.
 
 ## Roteirista com Claude e contexto da empresa

@@ -42,7 +42,7 @@ function player() {
   const url="/pacotes/"+pack.id+"/r"+item.version+"/";
   const chapters=item.kind==="episodio" && pack.manifest.chapters ? '<div class="pk-chapters" aria-label="Rodadas do episódio">'+pack.manifest.chapters.map((c,i)=>'<button type="button" data-seek="'+c.start+'" title="'+esc(c.game)+'"><b>'+(i+1)+'</b>'+short(c.start)+'</button>').join("")+'</div>' : "";
   return '<div class="pk-tabs" role="tablist">'+items.map(i=>'<button type="button" role="tab" aria-selected="'+(i.kind===tab)+'" data-tab="'+i.kind+'">'+names[i.kind]+' <small>'+short(i.origin.seconds)+'</small></button>').join("")+'</div>'+
-    '<div class="pk-screen '+(item.kind==="episodio"?"wide":"tall")+'"><video id="video" controls preload="metadata" playsinline '+(item.kind==="episodio"?'poster="'+url+'capa.jpg"':'')+' src="'+url+item.kind+'.mp4"></video></div>'+chapters;
+    '<div class="pk-screen '+(item.kind==="episodio"?"wide":"tall")+'"><video id="video" controls preload="metadata" playsinline '+(item.kind==="episodio"?'poster="'+url+'capa.jpg?h='+String(pack.manifest.coverHash||"").slice(0,8)+'"':'')+' src="'+url+item.kind+'.mp4"></video></div>'+chapters;
 }
 
 function requestPanel() {
@@ -88,6 +88,7 @@ function piece(item) {
     '<label>Descrição<textarea data-field="description" rows="4" maxlength="4900" '+input+'>'+esc(item.description)+'</textarea></label>'+
     '<label>Horário em São Paulo<input type="datetime-local" data-field="slot" value="'+esc(item.slot.slice(0,16))+'" '+input+'></label>'+
     (editable?'<label class="check"><input type="checkbox" data-select> Incluir na decisão</label>':'')+
+    (pack.manifest.captions?.[item.kind]?'<a class="link" href="/pacotes/'+pack.id+'/r'+item.version+'/'+item.kind+'.srt" download>Baixar legenda (.srt)</a>':'')+
     (item.remote?'<a class="link" href="https://studio.youtube.com/video/'+encodeURIComponent(item.remote)+'/edit" target="_blank" rel="noopener">Ver no YouTube Studio</a>':'')+
     (item.error?'<p class="error">'+esc(item.error)+'</p>'+(item.status==="upload_error"?'<button data-resume="'+item.kind+'">Retomar envio</button>':''):'')+'</article>';
 }
@@ -119,6 +120,8 @@ function renderPackage() {
     '<div class="pk-head"><div><p class="meta">'+esc(spec.profile.name)+' · Semana de '+period(spec.week)+' · revisão '+pack.version+'</p><h2>'+esc(spec.title)+'</h2><p class="lead">'+esc(spec.novelty)+'</p></div><span class="pk-status '+tone(pack.phase)+'">'+esc(label(pack.phase))+'</span></div>'+
     (pack.sync?'<p class="meta">'+esc(pack.sync)+'</p>':'')+(pack.error?'<div class="pk-alert"><p>'+esc(pack.error)+'</p><button data-retry>Retomar produção</button></div>':'')+
     '<div class="pk-stage"><div class="pk-player">'+player()+'</div><aside class="pk-request" id="request">'+requestPanel()+'</aside></div>'+
+    (canReview && pack.manifest.covers?'<section class="pk-section"><div class="row"><h3>Capa do episódio</h3><span class="meta">Clique para escolher a capa que vai para o YouTube</span></div><div class="covers">'+pack.manifest.covers.map((c,i)=>'<button type="button" class="cover-pick'+(pack.manifest.coverChoice===i+1?' sel':'')+'" data-cover="'+(i+1)+'" aria-pressed="'+(pack.manifest.coverChoice===i+1)+'"><img src="/pacotes/'+pack.id+'/r'+pack.version+'/'+c.file+'" alt="Capa '+(i+1)+'"><span>'+(pack.manifest.coverChoice===i+1?'✓ Escolhida':'Capa '+(i+1))+'</span></button>').join("")+'</div></section>':'')+
+    (pack.manifest.pronunciation?'<section class="pk-section"><div class="row"><h3>Pronúncia</h3><span class="seal '+(pack.manifest.pronunciation.ok?'ok':'warn')+'">'+esc(pack.manifest.pronunciation.summary)+'</span></div>'+(pack.manifest.pronunciation.flagged.length?'<p class="meta">O reconhecimento de fala entendeu estas falas de outro jeito. Ouça no episódio e, se a voz errou, reescreva a fala na rodada.</p><ul class="pron">'+pack.manifest.pronunciation.flagged.map(f=>{const i=blocks.findIndex(b=>[b.speech,b.response,b.closing,...(b.song||[])].includes(f.text));return '<li><span><b>Roteiro:</b> '+esc(f.text)+'</span><span><b>Ouvido:</b> '+esc(f.heard)+'</span>'+(i>=0?'<button type="button" class="link" data-open="'+i+'">Rodada '+(i+1)+'</button>':'')+'</li>';}).join("")+'</ul>':'<p class="meta">Todas as falas foram reconhecidas como estão no roteiro.</p>')+'</section>':'')+
     (blocks.length?'<section class="pk-section"><div class="row"><h3>Roteiro por rodada</h3><span class="meta">'+blocks.length+' rodadas · clique para editar</span></div><ol class="pk-rounds">'+blocks.map(round).join("")+'</ol></section>':'')+
     (canReview?'<section class="pk-section pk-publish"><h3>Publicação</h3><p class="meta">Destino: '+esc(pack.channel.destination_name||"canal do YouTube ainda não conectado")+' '+esc(pack.channel.destination)+'</p><div class="pk-pieces">'+pack.items.slice().sort((a,b)=>Object.keys(names).indexOf(a.kind)-Object.keys(names).indexOf(b.kind)).map(piece).join("")+'</div>'+
      '<div class="actions"><button data-all>Selecionar todas</button><button data-mode="hold">Manter em espera</button><button data-mode="private" '+(!pack.channel.destination?'disabled':'')+'>Aprovar envio privado</button><button data-mode="schedule" class="primary" '+(!pack.channel.private_ok?'disabled':'')+'>Aprovar agendamento</button></div></section>':'')+
@@ -168,9 +171,11 @@ function checks(d) {
     ["Shorts", ["corte1","corte2"].every(k=>out[k] && out[k].seconds>=25 && out[k].seconds<=45), "cortes entre 25 e 45 segundos"],
     ["Formato", out.episodio.width===1280 && ["corte1","corte2"].every(k=>out[k]?.height===1280), "16∶9 no episódio e 9∶16 nos Shorts"],
     ["Sincronia", !!d.manifest.specHash, "imagem e som conferidos na checagem"],
+    ["Legenda", ["episodio","corte1","corte2"].every(k=>d.manifest.captions?.[k]?.lines>0), "arquivo de legenda gerado para cada peça"],
+    ...(d.manifest.pronunciation?[["Pronúncia", d.manifest.pronunciation.ok, d.manifest.pronunciation.summary+" · confira na revisão", true]]:[]),
   ];
 }
-const seals = d => '<div class="seals">'+checks(d).map(([name,ok,tip])=>'<span class="seal '+(ok?"ok":"bad")+'" title="'+esc(tip)+'">'+(ok?"✓":"✕")+' '+name+'</span>').join("")+'</div>';
+const seals = d => '<div class="seals">'+checks(d).map(([name,ok,tip,soft])=>'<span class="seal '+(ok?"ok":soft?"warn":"bad")+'" title="'+esc(tip)+'">'+(ok?"✓":soft?"!":"✕")+' '+name+'</span>').join("")+'</div>';
 
 function shortCard(item, withSource=true) {
   const d=item.pack;
@@ -194,7 +199,7 @@ function approvalView() {
     (queue.length?'<div class="queue">'+queue.map(d=>{
       const ep=d.items.find(i=>i.kind==="episodio"), shorts=d.items.filter(i=>i.kind!=="episodio").map(i=>({...i,pack:d}));
       const games=[...new Set((d.spec.blocks||[]).map(b=>b.game))].length;
-      return '<article class="ep-card"><a class="ep-cover" href="#pacote/'+d.id+'"><img src="'+fileUrl(d,ep||{version:d.version},"capa.jpg")+'" alt=""><span class="play" aria-hidden="true">▶</span><span class="dur">'+(ep?short(ep.origin.seconds):"")+'</span><span class="kind">Episódio · semana '+period(d.spec.week)+'</span></a>'+
+      return '<article class="ep-card"><a class="ep-cover" href="#pacote/'+d.id+'"><img src="'+fileUrl(d,ep||{version:d.version},"capa.jpg")+'?h='+String(d.manifest.coverHash||"").slice(0,8)+'" alt=""><span class="play" aria-hidden="true">▶</span><span class="dur">'+(ep?short(ep.origin.seconds):"")+'</span><span class="kind">Episódio · semana '+period(d.spec.week)+'</span></a>'+
         '<div class="ep-body"><h4>'+esc(d.spec.title)+'</h4><p class="meta">'+(d.spec.blocks||[]).length+' rodadas · '+games+' jogos · '+shorts.length+' shorts · revisão '+d.version+'</p>'+seals(d)+
         '<div class="ep-actions"><a class="btn primary" href="#pacote/'+d.id+'/publicar">✓ Aprovar</a><a class="btn" href="#pacote/'+d.id+'">Revisar</a></div></div>'+
         '<div class="ep-shorts"><span class="meta">Shorts deste episódio</span><div class="short-row">'+shorts.map(s=>shortCard(s,false)).join("")+'</div></div></article>';
@@ -208,6 +213,7 @@ function agendaView() {
   for(const p of pieces)(groups[p.slot.slice(0,10)] ||= []).push(p);
   const day=d=>new Date(d+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
   return '<div class="view-head"><h2>Agenda</h2><p class="lead">Horários de São Paulo. Peças em espera ou em revisão ainda não vão ao ar.</p></div>'+
+    (details[0]?.agenda?'<div class="agenda-note"><strong>Agente de agenda</strong><span>'+esc(details[0].agenda)+'</span></div>':'')+
     (pieces.length?Object.entries(groups).map(([d,list])=>'<section class="agenda-day"><h3>'+esc(day(d))+'</h3><ul>'+list.map(p=>'<li><span class="time">'+p.slot.slice(11,16)+'</span><span class="what"><strong>'+esc(p.title)+'</strong><small>'+names[p.kind]+' · '+esc(p.pack.spec.title)+'</small></span><span class="pk-status '+(p.status==="scheduled"||p.status==="published"?"ok":"busy")+'">'+esc(label(p.status))+'</span><a class="link" href="#pacote/'+p.pack.id+'">Abrir</a></li>').join("")+'</ul></section>').join(""):'<div class="pk-empty">Nada na agenda ainda.</div>');
 }
 
@@ -314,6 +320,7 @@ $("#package").onclick=e=>{
   const b=e.target.closest("button");
   if(!b)return;
   if(b.dataset.tab){tab=b.dataset.tab;renderPackage();return;}
+  if(b.dataset.cover){b.disabled=true;action("cover",{choice:Number(b.dataset.cover)}).then(()=>notice("Capa escolhida.")).catch(error=>{b.disabled=false;showError(error);});return;}
   if(b.dataset.seek!==undefined){seek(b.dataset.seek);return;}
   if(b.dataset.toggle!==undefined){const i=Number(b.dataset.toggle);openRound=openRound===i?null:i;renderPackage();if(openRound!==null)document.querySelector('[data-round="'+i+'"]')?.scrollIntoView({block:"nearest"});return;}
   if(b.dataset.open!==undefined){openRound=Number(b.dataset.open);renderPackage();document.querySelector('[data-round="'+openRound+'"]').scrollIntoView({block:"center",behavior:"smooth"});return;}

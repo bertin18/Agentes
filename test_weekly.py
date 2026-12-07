@@ -100,6 +100,43 @@ class WeeklyTest(unittest.TestCase):
             self.decision()
         self.assertEqual(self.row("corte2")["version"],1)
 
+    def test_cover_choice_updates_manifest_until_approval(self):
+        self.prepare()
+        folder=weekly.directory(self.pid,1)
+        manifest=json.loads((folder/"manifest.json").read_text(encoding="utf8"))
+        covers=[]
+        for n in (1,2,3):
+            (folder/f"capa-{n}.jpg").write_bytes(f"capa {n}".encode())
+            covers.append({"file":f"capa-{n}.jpg","sha256":weekly.fingerprint(folder/f"capa-{n}.jpg")})
+        manifest.update(covers=covers,coverChoice=1)
+        (folder/"manifest.json").write_text(json.dumps(manifest),encoding="utf8")
+        weekly.action(self.pid,"cover",{"version":1,"choice":3})
+        chosen=weekly.detail(self.pid)["manifest"]
+        self.assertEqual(chosen["coverChoice"],3)
+        self.assertEqual((folder/"capa.jpg").read_bytes(),b"capa 3")
+        self.assertEqual(chosen["coverHash"],weekly.fingerprint(folder/"capa.jpg"))
+        with self.assertRaisesRegex(server.Problem,"capas"):
+            weekly.action(self.pid,"cover",{"version":1,"choice":4})
+        with server.database() as db:
+            db.execute("UPDATE pieces SET status='approved' WHERE package=? AND kind='episodio'",(self.pid,))
+        with self.assertRaisesRegex(server.Problem,"aprovado"):
+            weekly.action(self.pid,"cover",{"version":1,"choice":2})
+
+    def test_agenda_uses_metrics_only_with_enough_data(self):
+        with server.database() as db:
+            plan,reason=weekly.agenda_plan(db,1)
+        self.assertEqual(plan,{})
+        self.assertIn("0 de 3",reason)
+        with server.database() as db:
+            for n,(slot,views) in enumerate([("2030-05-04T10:00:00-03:00",50),("2030-05-11T10:00:00-03:00",60),("2030-05-19T16:00:00-03:00",400)]):
+                ident=db.execute("INSERT INTO packages(channel,week,job,phase) VALUES(1,?,?,'review')",(f"2031-01-0{n+1}",9000+n)).lastrowid
+                db.execute("INSERT INTO pieces(package,kind,version,status,slot,metrics) VALUES(?,'episodio',1,'published',?,?)",
+                           (ident,slot,json.dumps({"7":{"totals":[[views,10,60]]}})))
+            plan,reason=weekly.agenda_plan(db,1)
+        self.assertEqual(plan["episodio"],(1,16))
+        self.assertIn("domingo às 16h",reason)
+        self.assertEqual(weekly.weekly_slot("2031-02-01","episodio",plan),"2031-02-02T16:00:00-03:00")
+
     def test_factory_follows_package_through_stations(self):
         board=weekly.factory()
         self.assertEqual(board["package"]["id"],self.pid)

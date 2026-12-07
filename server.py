@@ -703,8 +703,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control","no-store")
                 self.end_headers()
                 return
-            elif re.fullmatch(r"/pacotes/\d+/r\d+/(episodio\.mp4|corte[12]\.mp4|capa\.jpg)",path):
-                return self.send_media(DATA/path.lstrip("/"),"image/jpeg" if path.endswith(".jpg") else "video/mp4")
+            elif re.fullmatch(r"/pacotes/\d+/r\d+/(episodio\.mp4|corte[12]\.mp4|capa(-[123])?\.jpg|(episodio|corte[12])\.srt)",path):
+                return self.send_media(DATA/path.lstrip("/"),"image/jpeg" if path.endswith(".jpg") else "text/plain; charset=utf-8" if path.endswith(".srt") else "video/mp4")
             elif re.fullmatch(r"/api/jobs/\d+/conversation", path):
                 return self.reply(conversation(int(path.split("/")[3])))
             elif re.fullmatch(r"/api/jobs/\d+/paperclip-comments", path):
@@ -773,7 +773,7 @@ def weekly_post(path,data,port):
         return weekly.profile_action(data)
     if path=="/api/weekly/create":
         return {"id":weekly.create_due(int(data["channel"]))}
-    match=re.fullmatch(r"/api/weekly/(\d+)/(review|revise|retry|resume-upload|note)",path)
+    match=re.fullmatch(r"/api/weekly/(\d+)/(review|revise|retry|resume-upload|note|cover)",path)
     if not match:
         raise Problem("Operação desconhecida.",404)
     if match[2]=="resume-upload":

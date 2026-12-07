@@ -119,9 +119,43 @@ def schedule_day(now):
     return day
 
 
-def weekly_slot(week,kind):
-    day=datetime.fromisoformat(week).replace(tzinfo=ZONE,hour=10)
-    return (day+timedelta(days={"episodio":0,"corte1":3,"corte2":5}[kind])).isoformat()
+def weekly_slot(week,kind,plan=None):
+    """Horário da peça na semana: o padrão é sábado 10h para o episódio e terça e quinta 10h para os Shorts.
+    plan vem de agenda_plan: dia (0 = sábado da semana) e hora sugeridos pelas métricas."""
+    offset,hour={"episodio":(0,10),"corte1":(3,10),"corte2":(5,10)}[kind]
+    if plan and kind in plan:
+        offset,hour=plan[kind]
+    day=datetime.fromisoformat(week).replace(tzinfo=ZONE,hour=hour)
+    return (day+timedelta(days=offset)).isoformat()
+
+
+def agenda_plan(db, channel):
+    """Agente de agenda: escolhe dia e hora pelas visualizações de 7 dias das peças já publicadas.
+    Precisa de pelo menos 3 peças medidas do mesmo tipo; sem isso, mantém o padrão e diz por quê."""
+    groups={"episodio":{},"short":{}}
+    for row in db.execute("""SELECT pc.kind,pc.slot,pc.metrics FROM pieces pc JOIN packages p ON p.id=pc.package
+                             WHERE p.channel=? AND pc.status='published' AND pc.slot!=''""",(channel,)):
+        totals=(json.loads(row["metrics"] or "{}").get("7") or {}).get("totals") or []
+        if not totals or totals[0][0] is None:
+            continue
+        slot=datetime.fromisoformat(row["slot"]).astimezone(ZONE)
+        key=((slot.weekday()-5)%7,slot.hour)
+        groups["episodio" if row["kind"]=="episodio" else "short"].setdefault(key,[]).append(totals[0][0])
+    plan,reasons={},[]
+    names=["sábado","domingo","segunda","terça","quarta","quinta","sexta"]
+    for group,kinds in (("episodio",["episodio"]),("short",["corte1","corte2"])):
+        found=groups[group]
+        measured=sum(len(v) for v in found.values())
+        label="episódio" if group=="episodio" else "Shorts"
+        if measured<3:
+            reasons.append(f"{label}: {measured} de 3 peças medidas, horário padrão")
+            continue
+        ranked=sorted(found.items(),key=lambda kv:-sum(kv[1])/len(kv[1]))
+        for kind,(key,views) in zip(kinds,ranked*2):
+            plan[kind]=key
+        best=ranked[0]
+        reasons.append(f"{label}: {names[best[0][0]]} às {best[0][1]}h teve a melhor média ({round(sum(best[1])/len(best[1]))} visualizações em 7 dias)")
+    return plan,"; ".join(reasons)+"."
 
 
 def create_due(channel_id, now=None):
@@ -271,6 +305,8 @@ def context_note(spec):
 
 
 def save_pieces(db,p,spec,manifest):
+    plan,reason=agenda_plan(db,p["channel"])
+    log(db,p["id"],"Agenda: "+reason)
     for kind,m in manifest["outputs"].items():
         title=spec["title"] if kind=="episodio" else spec["blocks"][m["indices"][0]]["game"]
         origin={"start":m["start"],"seconds":m["seconds"],"indices":m["indices"],"version":p["version"]}
@@ -285,7 +321,7 @@ def save_pieces(db,p,spec,manifest):
         else:
             db.execute("""INSERT INTO pieces(package,kind,version,status,title,description,slot,media,hash,origin)
                 VALUES(?,?,?,'review',?,?,?,?,?,?)""",(p["id"],kind,p["version"],title,
-                spec["goal"]+("" if spec["profile"].get("format")=="narrado" else ". Brincadeira musical original em português."),weekly_slot(p["week"],kind),
+                spec["goal"]+("" if spec["profile"].get("format")=="narrado" else ". Brincadeira musical original em português."),weekly_slot(p["week"],kind,plan),
                 m["file"],m["sha256"],dump(origin)))
 
 
@@ -333,10 +369,11 @@ def detail(ident):
             items.append({**dict(row),"origin":json.loads(row["origin"]),"metrics":json.loads(row["metrics"])})
         logrows=[dict(x) for x in db.execute("SELECT stamp,detail FROM package_history WHERE package=? ORDER BY id DESC",(ident,))]
         requests=[dict(x) for x in db.execute("SELECT version,stamp,block,body FROM package_requests WHERE package=? ORDER BY id DESC",(ident,))]
+        agenda=agenda_plan(db,p["channel"])[1]
         sync=db.execute("SELECT sync_error FROM messages WHERE job=? AND pending=1 ORDER BY id LIMIT 1",(p["job"],)).fetchone()
     path=directory(ident,p["version"])/"manifest.json"
     return {"id":ident,"phase":p["phase"],"version":p["version"],"error":p["error"],"spec":spec,
-            "channel":channel,"items":items,"history":logrows,"requests":requests,"elapsed":p["elapsed"],"review_seconds":p["review_seconds"],
+            "channel":channel,"items":items,"history":logrows,"requests":requests,"agenda":agenda,"elapsed":p["elapsed"],"review_seconds":p["review_seconds"],
             "sync":(sync[0] or "Aguardando sincronização com o Paperclip.") if sync else "",
             "manifest":json.loads(path.read_text(encoding="utf8")) if path.exists() else {}}
 
@@ -360,6 +397,30 @@ def action(ident,op,data):
             db.execute("INSERT INTO package_requests(package,version,stamp,block,body) VALUES(?,?,?,NULL,?)",
                        (ident,p["version"],int(time.time()),note))
             log(db,ident,"Comentário do dono: "+note)
+            return {}
+        if op=="cover":
+            if p["phase"]!="review":
+                raise studio.Problem("O pacote ainda está em produção.",409)
+            folder=directory(ident,p["version"])
+            path=folder/"manifest.json"
+            manifest=json.loads(path.read_text(encoding="utf8"))
+            choice=data.get("choice")
+            covers=manifest.get("covers") or []
+            if type(choice) is not int or not 1<=choice<=len(covers):
+                raise studio.Problem("Escolha uma das capas.")
+            ep=db.execute("SELECT status,remote,session FROM pieces WHERE package=? AND kind='episodio'",(ident,)).fetchone()
+            if ep and (ep["status"] in ACTIVE or ep["status"]=="approved" or ep["remote"] or ep["session"]):
+                raise studio.Problem("O episódio já foi aprovado para envio. Mantenha em espera para trocar a capa.",409)
+            source=folder/covers[choice-1]["file"]
+            if fingerprint(source)!=covers[choice-1]["sha256"]:
+                raise studio.Problem("A capa escolhida diverge do manifesto.",409)
+            (folder/"capa.tmp").write_bytes(source.read_bytes())
+            (folder/"capa.tmp").replace(folder/"capa.jpg")
+            manifest.update(coverChoice=choice,coverHash=fingerprint(folder/"capa.jpg"))
+            tmp=path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(manifest,ensure_ascii=False),encoding="utf8")
+            tmp.replace(path)
+            log(db,ident,f"Capa {choice} escolhida.")
             return {}
         if p["phase"]!="review" and not (op=="revise" and p["phase"] in ("failed_checking","failed_rendering")):
             raise studio.Problem("O pacote ainda está em produção.",409)
@@ -534,7 +595,7 @@ def render_progress(ident, version):
             done,total=(int(x) for x in line[6:].split("/"))
         elif line.startswith("Etapa: "):
             step=line[7:]
-            station={"montagem":"montagem","capa":"capa"}.get(step,"shorts")
+            station={"montagem":"montagem","capa":"capa","pronuncia":"checagem"}.get(step,"shorts")
             short=step[-1] if step.startswith("shorts") else short
     return station,done,total,short
 
@@ -600,7 +661,7 @@ def factory():
         "montagem":"juntando as rodadas no episódio",
         "shorts":"recortando o Short "+(progress[3] or "1"),
         "capa":"desenhando a capa",
-        "checagem":"conferindo duração, áudio e formato das peças",
+        "checagem":"ouvindo cada fala para conferir a pronúncia" if base=="rendering" else "conferindo duração, áudio e formato das peças",
         "aprovacao":"esperando o seu OK no painel",
         "agenda":"preparando o envio" + (" para "+scheduled[0][:16].replace("T"," às ") if scheduled else ""),
     }
@@ -611,7 +672,7 @@ def factory():
         "montagem":"episódio montado",
         "shorts":"2 Shorts recortados",
         "capa":"capa pronta",
-        "checagem":"duração, áudio e formato conferidos",
+        "checagem":"duração, áudio, formato e pronúncia conferidos",
         "aprovacao":"aprovado por você",
         "agenda":"publicado",
     }
