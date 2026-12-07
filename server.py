@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import sys
+import socket
 import sqlite3
 import tempfile
 import threading
@@ -781,12 +782,27 @@ def weekly_post(path,data,port):
     return weekly.action(int(match[1]),match[2],data)
 
 
+class SingleServer(ThreadingHTTPServer):
+    """No Windows, SO_REUSEADDR deixa dois servidores na mesma porta e o antigo continua respondendo.
+    Aqui a porta fica exclusiva: um segundo Corte falha ao abrir em vez de ficar escondido atrás do primeiro."""
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open", action="store_true")
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    try:
+        server = SingleServer(("127.0.0.1", args.port), Handler)
+    except OSError:
+        print(f"Já existe um Corte aberto na porta {args.port}. Feche a outra janela do Corte e abra o Iniciar.cmd de novo.", flush=True)
+        sys.exit(1)
     setup()
     threading.Thread(target=paperclip.run, args=(database,), daemon=True).start()
     threading.Thread(target=weekly.run, daemon=True).start()
