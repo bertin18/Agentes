@@ -112,3 +112,9 @@ Para ativar:
 3. Reinicie o Corte e o Paperclip.
 
 Sem pacote ou sem chave, a pauta sai do molde local e o painel mostra o aviso. Para trocar o modelo, defina a variável `CORTE_ROTEIRISTA_MODELO` (por exemplo `claude-sonnet-5-5`). Custo estimado com o Opus 5.5: cerca de US$ 0,30 por pauta semanal.
+
+## Skills dos agentes
+
+A pasta `skills` guarda as instruções que os agentes leem em cada tarefa. O roteirista recebe `planejar-episodio`, `conformidade-infantil` e `youtube`. O produtor recebe `produzir-audio-cenas`, `extrair-cortes`, `ffmpeg` e `whisper`. A equipe de métricas e de nichos consulta `youtube` e `conformidade-infantil`. Para criar ou ajustar uma skill, use `skills/skill-creator`.
+
+As skills `ffmpeg`, `whisper`, `youtube` e `skill-creator` vêm de outros autores. Elas foram revisadas e fixadas por commit, e a origem, a licença e as alterações estão em `skills/TERCEIROS.md`. Antes de atualizar uma delas, baixe o commit novo, revise o código de novo e registre a revisão nesse arquivo.
