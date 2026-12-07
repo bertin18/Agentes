@@ -158,7 +158,7 @@ def handoff(db, ident, sender, recipient, text,status="todo"):
     def name(role):
         return studio.get_agent(db,j[role+"_id"])["name"] if role in studio.ROLES else role
     owner=j[recipient+"_id"] if recipient in studio.ROLES else None
-    skills={"roteirista":["planejar-episodio"],"produtor":["produzir-audio-cenas","extrair-cortes"]}
+    skills={"roteirista":["planejar-episodio","conformidade-infantil","youtube"],"produtor":["produzir-audio-cenas","extrair-cortes","ffmpeg","whisper"]}
     if recipient in skills:
         text+="\n"+", ".join("skills/"+s+"/SKILL.md" for s in skills[recipient])
     db.execute("UPDATE packages SET last_dispatch=? WHERE id=?",(int(time.time()),ident))
