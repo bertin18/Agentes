@@ -79,3 +79,17 @@ O Paperclip tem login próprio e pode ser acessado pela rede privada do Tailscal
 6. Reinicie o Corte. No celular, abra `http://NOME-DO-PC.SUA-REDE.ts.net:3100`.
 
 Para conferir: `npx --yes paperclipai@2026.1202.0 doctor --data-dir dados\paperclip`. A pasta `dados` não vai para o GitHub, então o token fica só neste PC. [Login de vários usuários](https://docs.paperclip.ing/how-to/enable-multi-user-login/) · [Acesso privado com Tailscale](https://docs.paperclip.ing/reference/deploy/tailscale-private-access/)
+
+## Roteirista com Claude e contexto da empresa
+
+A cada pauta semanal, o roteirista usa o Claude Opus 5.5 (`claude-opus-5-5`) para propor o tema, os jogos ou os blocos narrados, a abertura e o encerramento. Ele recebe como contexto o relatório mais recente do Analista de métricas e o ranking mais recente da pesquisa de nichos, e registra quais recomendações aplicou. No painel de pacotes, abra **Contexto usado pelo roteirista** para ver as fontes e as recomendações usadas. O mesmo resumo segue para o produtor na tarefa do Paperclip. Os roteiros curtos feitos com Ollama também recebem um resumo desse contexto.
+
+O Corte copia do Paperclip, a cada 10 minutos, as tarefas concluídas "Relatório semanal de métricas" e "Pesquisa semanal de nichos rentáveis". O conteúdo fica no banco e em `dados\contexto\contexto.md`.
+
+Para ativar:
+
+1. Instale o pacote da Anthropic no Python do Corte: `py -3 -m pip install anthropic`.
+2. Entre com `ant auth login` ou crie o arquivo `dados\anthropic-key.txt` com a chave da API na primeira linha. A pasta `dados` não vai para o GitHub.
+3. Reinicie o Corte e o Paperclip.
+
+Sem pacote ou sem chave, a pauta sai do molde local e o painel mostra o aviso. Para trocar o modelo, defina a variável `CORTE_ROTEIRISTA_MODELO` (por exemplo `claude-sonnet-5-5`). Custo estimado com o Opus 5.5: cerca de US$ 0,30 por pauta semanal.

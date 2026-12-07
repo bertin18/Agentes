@@ -47,8 +47,9 @@ def brief(profile,previous,week):
             "previous":[{"theme":p["theme"]} for p in previous]}
 
 
-def plan(profile, previous, week):
-    theme=choose(profile,previous)
+def plan(profile, previous, week, idea=None):
+    """idea=(título, objetivo, [três jogos]) substitui o tema do catálogo fixo no formato de ritmos."""
+    theme=idea or choose(profile,previous)
     if profile.get("format")=="narrado":
         source=theme
         blocks=[{"type":"narrado","game":b["heading"],"speech":b["speech"],"pause":1.5,

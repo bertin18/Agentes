@@ -20,6 +20,10 @@ class WeeklyTest(unittest.TestCase):
         override.start()
         self.addCleanup(override.stop)
         server.setup()
+        import roteirista_ia
+        offline=patch.object(roteirista_ia,"client",side_effect=roteirista_ia.Unavailable("teste sem rede"))
+        offline.start()
+        self.addCleanup(offline.stop)
         self.now=datetime(2030,5,1,9,tzinfo=weekly.ZONE)
         self.pid=weekly.create_due(1,self.now)
 

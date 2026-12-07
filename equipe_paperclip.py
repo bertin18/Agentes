@@ -38,7 +38,8 @@ Entregue, como comentário na própria tarefa:
 3. Até cinco recomendações concretas para as próximas pautas, cada uma com o dado que a sustenta.
 4. Um teste para a semana seguinte (por exemplo, voz Piper contra narração humana), com o que medir.
 
-Se houver poucos dados, diga isso e proponha o que coletar. Ao terminar, marque a tarefa como concluída."""
+Se houver poucos dados, diga isso e proponha o que coletar. Ao terminar, marque a tarefa como concluída.
+O Roteirista lê o seu comentário mais completo da tarefa como contexto das próximas pautas: escreva o resultado final inteiro em um único comentário."""
 
 LIDER = COMMON + """
 
@@ -56,7 +57,8 @@ Quando receber a tarefa da rotina, crie uma subtarefa para cada pesquisador com 
 | Nicho | Mercado (país e idioma) | Demanda | Concorrência | RPM estimado | Risco de política | Facilidade de produzir em volume | Nota final |
 
 Termine com os três nichos recomendados, o formato sugerido para cada um e o que precisa ser validado antes de investir.
-Registre o ranking como comentário na tarefa principal e marque-a como concluída."""
+Registre o ranking como comentário na tarefa principal e marque-a como concluída.
+O Roteirista lê o seu comentário mais completo da tarefa como contexto das próximas pautas: escreva o resultado final inteiro em um único comentário."""
 
 DEMANDA = COMMON + """
 

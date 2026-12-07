@@ -46,6 +46,8 @@ def install(db):
     studio.add_columns(db,"packages",{"recoveries":"INTEGER DEFAULT 0","last_dispatch":"INTEGER DEFAULT 0",
                                      "retry_after":"INTEGER DEFAULT 0"})
     db.execute("INSERT OR IGNORE INTO channels(id,profile) VALUES(1,?)",(dump(episode.CHANNEL),))
+    import contexto
+    contexto.install(db)
 
 
 def dump(value):
@@ -185,7 +187,8 @@ def work(ident, role):
         folder.mkdir(exist_ok=True,parents=True)
         if phase=="writing":
             if "blocks" not in spec:
-                spec=episode.plan(spec["profile"],spec["previous"],spec["week"])
+                import roteirista_ia
+                spec=roteirista_ia.plan(spec)
             (folder/"roteiro.json").write_text(dump(spec),encoding="utf8")
         elif phase=="rendering":
             runtime=Path(os.environ.get("CORTE_RUNTIME",ROOT/"dados/runtime"))
@@ -234,7 +237,7 @@ def work(ident, role):
                 handoff(db,ident,role,"Você","Episódio e dois cortes verificados. Confira o pacote antes de publicar.","in_review")
             elif phase=="writing":
                 db.execute("UPDATE packages SET spec=? WHERE id=?",(dump(spec),ident))
-                handoff(db,ident,role,"produtor","Roteiro por blocos entregue. Produzir áudio, episódio, capa e dois cortes.")
+                handoff(db,ident,role,"produtor","Roteiro por blocos entregue. Produzir áudio, episódio, capa e dois cortes."+context_note(spec))
             else:
                 handoff(db,ident,role,"coordenador","Montagem concluída. Conferir o manifesto técnico das três peças.")
     except Exception as exc:
@@ -247,6 +250,18 @@ def work(ident, role):
                 handoff(db,ident,role,"Você","Etapa interrompida: "+str(exc)[:400]+(". Nova tentativa na fila." if retry else ""),"blocked")
     finally:
         wake.set()
+
+
+def context_note(spec):
+    ctx=spec.get("contexto")
+    if not ctx:
+        return ""
+    text="\nRoteirista: "+ctx["modelo"]+". Contexto: "+(", ".join(ctx["fontes"]) or "nenhum relatório ainda")+"."
+    if ctx["aplicadas"]:
+        text+="\nRecomendações usadas:\n"+"\n".join("- "+r for r in ctx["aplicadas"])
+    if ctx["aviso"]:
+        text+="\n"+ctx["aviso"]
+    return text
 
 
 def save_pieces(db,p,spec,manifest):
@@ -403,7 +418,15 @@ def action(ident,op,data):
 def run():
     from youtube_publish import tick
     last_plan=0
+    last_context=0
     while True:
+        if time.time()-last_context>600:
+            last_context=time.time()
+            try:
+                import contexto
+                contexto.sync()
+            except Exception as exc:
+                print("Contexto do roteirista:",str(exc)[:300],flush=True)
         try:
             if time.time()-last_plan>60:
                 with studio.database() as db:

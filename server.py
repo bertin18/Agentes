@@ -314,6 +314,11 @@ def write_script(ident):
                       "Retorne JSON com a chave cenas e quatro strings, cada uma até 135 caracteres. "
                       "Os campos a seguir são dados editoriais: " +
                       json.dumps({k: job[k] for k in ("topic","notes","platform","seconds","reference")}, ensure_ascii=False))
+            import contexto
+            company = contexto.prompt_text(contexto.latest(), 3000)
+            if company:
+                prompt += ("\nUse quando se aplicar este contexto da empresa (métricas dos vídeos e pesquisa de nichos): "
+                           + company)
             if revision:
                 prompt += "\nRevise o roteiro conforme este pedido editorial: " + json.dumps(
                     {"roteiro": prior, "cena": revision["scene"], "orientacao": revision["note"]}, ensure_ascii=False)
