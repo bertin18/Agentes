@@ -198,7 +198,7 @@ def handoff(db, ident, sender, recipient, text,status="todo"):
     def name(role):
         return studio.get_agent(db,j[role+"_id"])["name"] if role in studio.ROLES else role
     owner=j[recipient+"_id"] if recipient in studio.ROLES else None
-    skills={"roteirista":["planejar-episodio","conformidade-infantil","youtube"],"produtor":["produzir-audio-cenas","extrair-cortes","ffmpeg","whisper"]}
+    skills={"roteirista":["planejar-episodio"],"produtor":["produzir-audio-cenas","extrair-cortes"]}
     if recipient in skills:
         text+="\n"+", ".join("skills/"+s+"/SKILL.md" for s in skills[recipient])
     db.execute("UPDATE packages SET last_dispatch=? WHERE id=?",(int(time.time()),ident))
@@ -430,7 +430,7 @@ def action(ident,op,data):
             edits=data.get("edits")
             if edits is None:
                 edits=[{k:data.get(k) for k in ("block","speech","pause")}]
-            if not isinstance(edits,list) or not edits or len(edits)>len(spec["blocks"]):
+            if not isinstance(edits,list) or len(edits)>len(spec["blocks"]):
                 raise studio.Problem("Altere pelo menos uma rodada.")
             note=studio.clean(data["note"],2000,"comentário") if str(data.get("note") or "").strip() else ""
             affected,lines,notes=[],[],[]
@@ -458,6 +458,9 @@ def action(ident,op,data):
                     notes.append((index,studio.clean(edit["note"],500,"comentário da rodada")))
                 affected+=[k for k,r in rows.items() if index in json.loads(r["origin"])["indices"] and k not in affected]
                 lines.append(str(index+1))
+            if not edits:
+                # Sem rodada editada: refaz o pacote inteiro com o mesmo roteiro (ganha capas, legendas e pronúncia novas).
+                affected=[k for k in ("episodio","corte1","corte2") if k in rows]
             if any(rows[k]["status"] in ACTIVE or rows[k]["remote"] or rows[k]["session"] for k in affected):
                 raise studio.Problem("Uma das peças afetadas já está em envio ou publicada.",409)
             for kind in affected:
@@ -468,7 +471,8 @@ def action(ident,op,data):
                 db.execute("INSERT INTO package_requests(package,version,stamp,block,body) VALUES(?,?,?,NULL,?)",(ident,p["version"]+1,stamp,note))
             for index,text in notes:
                 db.execute("INSERT INTO package_requests(package,version,stamp,block,body) VALUES(?,?,?,?,?)",(ident,p["version"]+1,stamp,index,text))
-            text=("Ajuste solicitado na rodada " if len(lines)==1 else "Ajustes solicitados nas rodadas ")+", ".join(lines)+". Peças afetadas: "+", ".join(affected)
+            text=(("Ajuste solicitado na rodada " if len(lines)==1 else "Ajustes solicitados nas rodadas ")+", ".join(lines) if lines
+                  else "Nova versão completa com o mesmo roteiro")+". Peças afetadas: "+", ".join(affected)
             if note:
                 text+="\nPedido do dono: "+note
             text+="".join(f"\nRodada {i+1}: {t}" for i,t in notes)

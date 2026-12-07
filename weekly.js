@@ -52,8 +52,8 @@ function requestPanel() {
   return '<h3>Pedido de alterações</h3>'+
     '<label for="note">O que você quer mudar?</label><textarea id="note" rows="6" maxlength="2000" placeholder="Ex.: deixar a abertura mais animada, trocar o refrão do segundo jogo, menos fala no fim.">'+esc(note)+'</textarea>'+
     '<p class="meta">O comentário fica registrado, segue para a equipe no Paperclip e entra nas próximas pautas.</p>'+
-    '<div class="pk-changes">'+(changed.length?'<strong>'+changed.length+(changed.length>1?' rodadas alteradas':' rodada alterada')+'</strong> · '+changed.map(i=>'<button type="button" class="chip" data-open="'+i+'">'+(i+1)+'</button>').join(""):'<span class="meta">Edite as rodadas abaixo para mudar o vídeo.</span>')+'</div>'+
-    '<div class="actions stack"><button type="button" class="primary" data-produce '+(changed.length&&canAdjust()?'':'disabled')+'>Produzir nova versão</button>'+
+    '<div class="pk-changes">'+(changed.length?'<strong>'+changed.length+(changed.length>1?' rodadas alteradas':' rodada alterada')+'</strong> · '+changed.map(i=>'<button type="button" class="chip" data-open="'+i+'">'+(i+1)+'</button>').join(""):'<span class="meta">Nenhuma rodada editada: "Refazer o pacote" gera de novo o vídeo e os Shorts com o mesmo roteiro, já com capas, legendas e conferência de pronúncia. Para mudar falas, ritmo ou refrão, edite as rodadas abaixo.</span>')+'</div>'+
+    '<div class="actions stack"><button type="button" class="primary" data-produce '+(canAdjust()?'':'disabled')+'>'+(changed.length?'Produzir nova versão':'Refazer o pacote')+'</button>'+
     '<button type="button" data-note>Só salvar o comentário</button>'+(changed.length?'<button type="button" class="quiet" data-discard>Descartar alterações</button>':'')+'</div>'+
     (canAdjust()?'':'<p class="meta">'+esc(label(pack.phase))+': as rodadas ficam editáveis quando o pacote volta para verificação.</p>')+
     '<details><summary>Pedidos anteriores ('+pack.requests.length+')</summary>'+history+'</details>';
@@ -348,8 +348,8 @@ $("#package").onclick=e=>{
   }
   if(b.hasAttribute("data-produce")){
     const list=Object.entries(edits).map(([i,v])=>({block:Number(i),...v}));
-    if(!list.length)return;
     const note=$("#note").value.trim();
+    if(!list.length && !confirm("Refazer o vídeo e os dois Shorts com o mesmo roteiro?"+(note?" O comentário fica registrado para a equipe.":"")))return;
     b.disabled=true;
     action("revise",{edits:list,note}).then(()=>{edits={};$("#note").value="";refreshRequest();notice("Nova versão enviada para produção.");}).catch(error=>{b.disabled=false;showError(error);});
     return;

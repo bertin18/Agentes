@@ -100,6 +100,20 @@ class WeeklyTest(unittest.TestCase):
             self.decision()
         self.assertEqual(self.row("corte2")["version"],1)
 
+    def test_full_rebuild_without_edits_keeps_script(self):
+        self.prepare()
+        with server.database() as db:
+            before=json.loads(db.execute("SELECT spec FROM packages WHERE id=?",(self.pid,)).fetchone()[0])
+        weekly.action(self.pid,"revise",{"version":1,"edits":[],"note":"Quero ver com capa e legenda."})
+        with server.database() as db:
+            p=db.execute("SELECT * FROM packages WHERE id=?",(self.pid,)).fetchone()
+            body=db.execute("SELECT body FROM package_requests WHERE package=?",(self.pid,)).fetchone()[0]
+        self.assertEqual((p["version"],p["phase"]),(2,"writing"))
+        self.assertEqual(json.loads(p["spec"])["blocks"],before["blocks"])
+        self.assertEqual(body,"Quero ver com capa e legenda.")
+        for kind in ("episodio","corte1","corte2"):
+            self.assertEqual(self.row(kind)["status"],"adjustment")
+
     def test_cover_choice_updates_manifest_until_approval(self):
         self.prepare()
         folder=weekly.directory(self.pid,1)
