@@ -735,7 +735,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error":str(exc)}, exc.status)
         except (ValueError, TypeError, KeyError):
             self.reply({"error":"Dados inválidos."}, 400)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
         except Exception:
             import traceback
@@ -791,6 +791,12 @@ class SingleServer(ThreadingHTTPServer):
         if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
+
+    def handle_error(self, request, client_address):
+        # o navegador fecha a conexão ao trocar de página ou atualizar o vídeo: não é erro do Corte
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, BrokenPipeError, ConnectionResetError)):
+            return
+        super().handle_error(request, client_address)
 
 
 if __name__ == "__main__":
