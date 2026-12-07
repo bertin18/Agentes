@@ -125,13 +125,26 @@ function metrics() {
   return html+'<p class="meta"><a href="https://studio.youtube.com/" target="_blank" rel="noopener">Consultar elegibilidade do canal no YouTube Studio</a> · <a href="https://adsense.google.com/" target="_blank" rel="noopener">Conferir pagamentos recebidos no AdSense</a></p>';
 }
 
+const ago = t => {const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?"agora":m<60?"há "+m+" min":"há "+Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min";};
+function productionCard(prod, version) {
+  if(!prod) return "";
+  const idle=Date.now()/1000-prod.activity>300 && !prod.waiting;
+  return '<section class="production"><div class="row"><h3>Produzindo a revisão '+version+'</h3><strong class="pct">'+prod.percent+'%</strong></div>'+
+    '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+prod.percent+'"><span style="width:'+prod.percent+'%"></span></div>'+
+    '<ol class="prod-steps">'+prod.steps.map(s=>'<li class="'+s.state+'"><span class="mark" aria-hidden="true">'+(s.state==="done"?"✓":s.state==="failed"?"!":"")+'</span>'+esc(s.title)+(s.key===prod.current?'<small>'+esc(prod.detail)+'</small>':'')+'</li>').join("")+'</ol>'+
+    '<p class="meta">'+esc(prod.worker)+' · revisão pedida '+ago(prod.started)+' · última atividade '+ago(prod.activity)+'</p>'+
+    (prod.waiting?'<p class="prod-note">'+esc(prod.waiting)+' O Corte chama o agente de novo a cada 3 minutos.</p>':'')+
+    (idle?'<p class="prod-note">Sem novidade há mais de 5 minutos. Se continuar assim, confira se o Paperclip está aberto.</p>':'')+
+    (prod.log.length?'<details><summary>Registro da produção</summary><pre>'+esc(prod.log.join("\n"))+'</pre></details>':'')+'</section>';
+}
+
 function renderPackage() {
   const spec=pack.spec, canReview=pack.phase==="review";
   const blocks=spec.blocks||[];
   const ctx=spec.contexto;
   $("#package").innerHTML=
     '<div class="pk-head"><div><p class="meta">'+esc(spec.profile.name)+' · Semana de '+period(spec.week)+' · revisão '+pack.version+'</p><h2>'+esc(spec.title)+'</h2><p class="lead">'+esc(spec.novelty)+'</p></div><span class="pk-status '+tone(pack.phase)+'">'+esc(label(pack.phase))+'</span></div>'+
-    (pack.sync?'<p class="meta">'+esc(pack.sync)+'</p>':'')+(pack.error?'<div class="pk-alert"><p>'+esc(pack.error)+'</p><button data-retry>Retomar produção</button></div>':'')+
+    productionCard(pack.production,pack.version)+(pack.sync?'<p class="meta">'+esc(pack.sync)+'</p>':'')+(pack.error?'<div class="pk-alert"><p>'+esc(pack.error)+'</p><button data-retry>Retomar produção</button></div>':'')+
     '<div class="pk-stage"><div class="pk-player">'+player()+'</div><aside class="pk-request" id="request">'+requestPanel()+'</aside></div>'+aiPanel()+
     (canReview && pack.manifest.covers?'<section class="pk-section"><div class="row"><h3>Capa do episódio</h3><span class="meta">Clique para escolher a capa que vai para o YouTube</span></div><div class="covers">'+pack.manifest.covers.map((c,i)=>'<button type="button" class="cover-pick'+(pack.manifest.coverChoice===i+1?' sel':'')+'" data-cover="'+(i+1)+'" aria-pressed="'+(pack.manifest.coverChoice===i+1)+'"><img src="/pacotes/'+pack.id+'/r'+pack.version+'/'+c.file+'" alt="Capa '+(i+1)+'"><span>'+(pack.manifest.coverChoice===i+1?'✓ Escolhida':'Capa '+(i+1))+'</span></button>').join("")+'</div></section>':'')+
     (pack.manifest.pronunciation?'<section class="pk-section"><div class="row"><h3>Pronúncia</h3><span class="seal '+(pack.manifest.pronunciation.ok?'ok':'warn')+'">'+esc(pack.manifest.pronunciation.summary)+'</span></div>'+(pack.manifest.pronunciation.flagged.length?'<p class="meta">O reconhecimento de fala entendeu estas falas de outro jeito. Ouça no episódio e, se a voz errou, reescreva a fala na rodada.</p><ul class="pron">'+pack.manifest.pronunciation.flagged.map(f=>{const i=blocks.findIndex(b=>[b.speech,b.response,b.closing,...(b.song||[])].includes(f.text));return '<li><span><b>Roteiro:</b> '+esc(f.text)+'</span><span><b>Ouvido:</b> '+esc(f.heard)+'</span>'+(i>=0?'<button type="button" class="link" data-open="'+i+'">Rodada '+(i+1)+'</button>':'')+'</li>';}).join("")+'</ul>':'<p class="meta">Todas as falas foram reconhecidas como estão no roteiro.</p>')+'</section>':'')+
@@ -250,6 +263,7 @@ function factoryView() {
   const teamState={running:"Trabalhando",idle:"Livre",error:"Com erro",paused:"Pausado"};
   return '<div class="view-head row"><div><h2>Fábrica</h2><p class="lead">'+(p?'Linha de produção de <a href="#pacote/'+p.id+'">'+esc(p.title)+'</a> · semana '+period(p.week)+' · revisão '+p.version:'Nenhum pacote ainda.')+'</p></div>'+
     '<span class="factory-state '+(working?.state||"done")+'">'+(working?(working.state==="working"?"Fábrica trabalhando":working.state==="waiting"?"Esperando o seu OK":"Fábrica parada"):"Fábrica em espera")+'</span></div>'+
+    productionCard(board.production,p?.version)+
     '<ol class="floor">'+board.stations.map((s,i)=>'<li class="station '+s.state+'"><div class="desk"><span class="bot" aria-hidden="true">'+(s.state==="done"?"✓":s.state==="failed"?"!":STATION_ICONS[s.key]||"•")+'</span><span class="step">'+(i+1)+'</span></div>'+
       '<h4>'+esc(s.title)+'</h4><p class="agent">'+esc(s.agent)+'</p>'+(s.state!=="queue"?'<p class="bubble">'+esc(s.text)+(s.state==="working"?'<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>':'')+'</p>':'<p class="bubble quiet">na fila</p>')+
       '<span class="state">'+stateName[s.state]+'</span></li>').join("")+'</ol>'+
@@ -287,7 +301,7 @@ async function load(force=true) {
     view="pacote";selectedId=r.id;
     $("#board").hidden=true;$("#package").hidden=false;
     sidebar();
-    const changed=switching || !pack || pack.version!==detail.version || pack.phase!==detail.phase || pack.sync!==detail.sync || JSON.stringify(pack.items)!==JSON.stringify(detail.items) || pack.requests.length!==detail.requests.length;
+    const changed=switching || !pack || pack.version!==detail.version || pack.phase!==detail.phase || pack.sync!==detail.sync || JSON.stringify(pack.items)!==JSON.stringify(detail.items) || JSON.stringify(pack.production)!==JSON.stringify(detail.production) || pack.requests.length!==detail.requests.length;
     if(!force && (!changed || dirty || Object.keys(edits).length)) return;
     if(!pack || pack.id!==r.id || pack.version!==detail.version){opened=Date.now();edits={};openRound=null;}
     if(pack && pack.id!==r.id) tab="episodio";

@@ -383,7 +383,7 @@ def detail(ident):
         agenda=agenda_plan(db,p["channel"])[1]
         sync=db.execute("SELECT sync_error FROM messages WHERE job=? AND pending=1 ORDER BY id LIMIT 1",(p["job"],)).fetchone()
     path=directory(ident,p["version"])/"manifest.json"
-    return {"id":ident,"phase":p["phase"],"version":p["version"],"error":p["error"],"spec":spec,
+    return {"id":ident,"phase":p["phase"],"version":p["version"],"error":p["error"],"spec":spec,"production":production(p,spec),
             "channel":channel,"items":items,"history":logrows,"requests":requests,"agenda":agenda,"elapsed":p["elapsed"],"review_seconds":p["review_seconds"],
             "sync":(sync[0] or "Aguardando sincronização com o Paperclip.") if sync else "",
             "manifest":json.loads(path.read_text(encoding="utf8")) if path.exists() else {}}
@@ -601,6 +601,18 @@ def recover(db):
         AND (p.phase!='rendering' OR NOT EXISTS(SELECT 1 FROM packages WHERE phase='rendering' AND claim!=''))""",(now-180,)).fetchall()
     for p in pending:
         handoff(db,p["id"],"coordenador",roles[p["phase"]],"Retomar a etapa pendente da fila.")
+        wake_agent(db,p,roles[p["phase"]])
+
+
+def wake_agent(db, p, role):
+    """Chama o agente direto no Paperclip. Um comentário na tarefa pode ficar adiado para sempre quando o
+    Paperclip guarda uma execução antiga cancelada; a chamada direta faz o agente olhar a fila do Corte."""
+    try:
+        agent=studio.get_agent(db,studio.current(db,p["job"])[role+"_id"])
+        if agent["paperclip_id"]:
+            studio.paperclip.api("/agents/"+agent["paperclip_id"]+"/heartbeat/invoke","POST",{})
+    except Exception as exc:
+        print("Fila do Corte: não consegui chamar o "+role+":",str(exc)[:200],flush=True)
 
 
 
@@ -623,6 +635,53 @@ def render_progress(ident, version):
             station={"montagem":"montagem","capa":"capa","pronuncia":"checagem"}.get(step,"shorts")
             short=step[-1] if step.startswith("shorts") else short
     return station,done,total,short
+
+
+PRODUCTION = [("ia","IA de edição",8),("roteiro","Roteiro",2),("narracao","Narração e trilha",58),("montagem","Montagem do episódio",8),
+              ("shorts","Shorts",8),("capa","Capas",3),("pronuncia","Legendas e pronúncia",9),("checagem","Checagem",4)]
+
+
+def production(p, spec):
+    """Andamento da revisão em produção: etapas, porcentagem, tempo e as últimas linhas do registro."""
+    base=p["phase"].removeprefix("failed_")
+    if base not in ("writing","rendering","checking"):
+        return None
+    folder=directory(p["id"],p["version"])
+    lines=[]
+    if (folder/"render.log").exists():
+        lines=[l.strip() for l in (folder/"render.log").read_text(encoding="utf8",errors="replace").splitlines() if l.strip()]
+    edited=bool(spec.get("pedido_ia")) or any(e.get("versao")==p["version"] for e in spec.get("edicoes_ia",[]))
+    steps=[s for s in PRODUCTION if s[0]!="ia" or edited]
+    keys=[s[0] for s in steps]
+    current,detail,partial="checagem","conferindo arquivos, duração e sincronia",0
+    if base=="writing":
+        current,detail=("ia","reescrevendo o roteiro com o seu pedido") if spec.get("pedido_ia") else ("roteiro","preparando o roteiro")
+    elif base=="rendering":
+        current,detail="narracao","começando"
+        for line in lines:
+            if line.startswith("Bloco "):
+                done,total=(int(x) for x in line[6:].split("/"))
+                partial=done/total
+                detail=f"bloco {done} de {total}"
+            elif line.startswith("Etapa: "):
+                step=line[7:]
+                current={"montagem":"montagem","capa":"capa","pronuncia":"pronuncia"}.get(step,"shorts")
+                partial=0
+                detail={"montagem":"juntando as rodadas e gravando o episódio","capa":"desenhando as 3 capas",
+                        "pronuncia":"transcrevendo as falas para conferir"}.get(step,"Short "+step[-1])
+        if current=="shorts" and detail.endswith("2"):
+            partial=.5
+    index=keys.index(current)
+    total=sum(s[2] for s in steps)
+    percent=round(100*(sum(s[2] for s in steps[:index])+steps[index][2]*partial)/total)
+    started=folder.stat().st_ctime if folder.exists() else 0
+    activity=max([f.stat().st_mtime for f in folder.iterdir()],default=started) if folder.exists() else 0
+    worker={"writing":"Roteirista","rendering":"Produtor de vídeo","checking":"Coordenador"}[base]
+    waiting="" if p["claim"] or p["phase"].startswith("failed_") else f"Na fila: esperando o {worker} começar."
+    return {"steps":[{"key":k,"title":t,"state":"done" if i<index else ("failed" if p["phase"].startswith("failed_") else "working") if i==index else "queue"}
+                     for i,(k,t,_) in enumerate(steps)],
+            "current":current,"detail":detail,"percent":min(percent,99),"worker":worker,"waiting":waiting,
+            "started":int(started),"activity":int(activity),"log":[l for l in lines if not l.startswith("Bloco ")][-6:] or lines[-3:]}
 
 
 def factory():
@@ -708,4 +767,4 @@ def factory():
         text=done[key] if state=="done" else (focus["error"][:200] or "etapa interrompida") if state=="failed" else doing[key] if state!="queue" else "na fila"
         stations.append({"key":key,"title":title,"agent":who,"state":state,"text":text})
     return {"package":{"id":focus["id"],"title":spec.get("title",""),"week":focus["week"],"phase":phase,"version":focus["version"]},
-            "stations":stations,"team":team}
+            "stations":stations,"team":team,"production":production(focus,spec)}
