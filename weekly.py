@@ -39,6 +39,8 @@ def install(db):
            metrics TEXT DEFAULT '{}', PRIMARY KEY(package,kind))""",
         """CREATE TABLE IF NOT EXISTS package_history(id INTEGER PRIMARY KEY, package INTEGER, stamp INTEGER,
            detail TEXT)""",
+        """CREATE TABLE IF NOT EXISTS package_requests(id INTEGER PRIMARY KEY, package INTEGER NOT NULL, version INTEGER,
+           stamp INTEGER, block INTEGER, body TEXT NOT NULL)""",
     ]
     for statement in definitions:
         db.execute(statement)
@@ -133,11 +135,15 @@ def create_due(channel_id, now=None):
         if old:
             return old[0]
         profile=json.loads(channel["profile"])
+        requests=[r[0] for r in db.execute("""SELECT q.body FROM package_requests q JOIN packages p ON p.id=q.package
+                  WHERE p.channel=? AND q.block IS NULL ORDER BY q.id DESC LIMIT 8""",(channel_id,))]
         previous=[json.loads(r[0]) for r in db.execute("SELECT spec FROM packages WHERE channel=? AND spec!='' ORDER BY id",(channel_id,))]
         try:
             preview=episode.brief(profile,previous,week)
         except ValueError as exc:
             raise studio.Problem(str(exc)) from exc
+        if requests:
+            preview["pedidos"]=requests[::-1]
         agents={role:studio.primary_agent(db,role) for role in studio.ROLES}
         for agent in agents.values():
             studio.require(agent)
@@ -326,10 +332,11 @@ def detail(ident):
                                FROM pieces WHERE package=? ORDER BY kind DESC""",(ident,)):
             items.append({**dict(row),"origin":json.loads(row["origin"]),"metrics":json.loads(row["metrics"])})
         logrows=[dict(x) for x in db.execute("SELECT stamp,detail FROM package_history WHERE package=? ORDER BY id DESC",(ident,))]
+        requests=[dict(x) for x in db.execute("SELECT version,stamp,block,body FROM package_requests WHERE package=? ORDER BY id DESC",(ident,))]
         sync=db.execute("SELECT sync_error FROM messages WHERE job=? AND pending=1 ORDER BY id LIMIT 1",(p["job"],)).fetchone()
     path=directory(ident,p["version"])/"manifest.json"
     return {"id":ident,"phase":p["phase"],"version":p["version"],"error":p["error"],"spec":spec,
-            "channel":channel,"items":items,"history":logrows,"elapsed":p["elapsed"],"review_seconds":p["review_seconds"],
+            "channel":channel,"items":items,"history":logrows,"requests":requests,"elapsed":p["elapsed"],"review_seconds":p["review_seconds"],
             "sync":(sync[0] or "Aguardando sincronização com o Paperclip.") if sync else "",
             "manifest":json.loads(path.read_text(encoding="utf8")) if path.exists() else {}}
 
@@ -348,27 +355,63 @@ def action(ident,op,data):
             handoff(db,ident,"Você",role,"Retomar a última etapa pendente.")
             wake.set()
             return {}
+        if op=="note":
+            note=studio.clean(data.get("note"),2000,"comentário")
+            db.execute("INSERT INTO package_requests(package,version,stamp,block,body) VALUES(?,?,?,NULL,?)",
+                       (ident,p["version"],int(time.time()),note))
+            log(db,ident,"Comentário do dono: "+note)
+            return {}
         if p["phase"]!="review" and not (op=="revise" and p["phase"] in ("failed_checking","failed_rendering")):
             raise studio.Problem("O pacote ainda está em produção.",409)
         rows={r["kind"]:r for r in db.execute("SELECT * FROM pieces WHERE package=?",(ident,))}
         if op=="revise":
             spec=json.loads(p["spec"])
-            index=data.get("block")
-            if type(index) is not int or not 0<=index<len(spec["blocks"]):
-                raise studio.Problem("Selecione uma rodada.")
-            pause=float(data.get("pause",1))
-            if not 0.5<=pause<=3:
-                raise studio.Problem("A pausa deve ficar entre 0,5 e 3 segundos.")
-            affected=[k for k,r in rows.items() if index in json.loads(r["origin"])["indices"]]
+            edits=data.get("edits")
+            if edits is None:
+                edits=[{k:data.get(k) for k in ("block","speech","pause")}]
+            if not isinstance(edits,list) or not edits or len(edits)>len(spec["blocks"]):
+                raise studio.Problem("Altere pelo menos uma rodada.")
+            note=studio.clean(data["note"],2000,"comentário") if str(data.get("note") or "").strip() else ""
+            affected,lines,notes=[],[],[]
+            for edit in edits:
+                index=edit.get("block") if isinstance(edit,dict) else None
+                if type(index) is not int or not 0<=index<len(spec["blocks"]):
+                    raise studio.Problem("Selecione uma rodada.")
+                block=spec["blocks"][index]
+                pause=float(edit.get("pause",block["pause"]))
+                if not 0.5<=pause<=3:
+                    raise studio.Problem("A pausa deve ficar entre 0,5 e 3 segundos.")
+                block["pause"]=pause
+                block["speech"]=studio.clean(edit.get("speech"),2500 if block.get("type")=="narrado" else 350,"fala revisada")
+                if edit.get("bpm") is not None and block.get("style")=="musical":
+                    bpm=edit["bpm"]
+                    if type(bpm) is not int or not 90<=bpm<=130:
+                        raise studio.Problem("O andamento deve ficar entre 90 e 130 batidas por minuto.")
+                    block["bpm"]=bpm
+                if edit.get("song") is not None and "song" in block:
+                    song=edit["song"]
+                    if not isinstance(song,list) or len(song)!=len(block["song"]):
+                        raise studio.Problem("O refrão precisa de "+str(len(block["song"]))+" versos.")
+                    block["song"]=[studio.clean(v,60,"verso do refrão") for v in song]
+                if str(edit.get("note") or "").strip():
+                    notes.append((index,studio.clean(edit["note"],500,"comentário da rodada")))
+                affected+=[k for k,r in rows.items() if index in json.loads(r["origin"])["indices"] and k not in affected]
+                lines.append(str(index+1))
             if any(rows[k]["status"] in ACTIVE or rows[k]["remote"] or rows[k]["session"] for k in affected):
                 raise studio.Problem("Uma das peças afetadas já está em envio ou publicada.",409)
-            block=spec["blocks"][index]
-            block["pause"]=pause
-            block["speech"]=studio.clean(data.get("speech"),2500 if block.get("type")=="narrado" else 350,"fala revisada")
             for kind in affected:
                 db.execute("UPDATE pieces SET status='adjustment',approval='' WHERE package=? AND kind=?",(ident,kind))
             db.execute("UPDATE packages SET spec=?,version=version+1,phase='writing',recoveries=0,retry_after=0,error='' WHERE id=?",(dump(spec),ident))
-            handoff(db,ident,"Você","roteirista",f"Ajuste solicitado na rodada {index+1}. Peças afetadas: "+", ".join(affected))
+            stamp=int(time.time())
+            if note:
+                db.execute("INSERT INTO package_requests(package,version,stamp,block,body) VALUES(?,?,?,NULL,?)",(ident,p["version"]+1,stamp,note))
+            for index,text in notes:
+                db.execute("INSERT INTO package_requests(package,version,stamp,block,body) VALUES(?,?,?,?,?)",(ident,p["version"]+1,stamp,index,text))
+            text=("Ajuste solicitado na rodada " if len(lines)==1 else "Ajustes solicitados nas rodadas ")+", ".join(lines)+". Peças afetadas: "+", ".join(affected)
+            if note:
+                text+="\nPedido do dono: "+note
+            text+="".join(f"\nRodada {i+1}: {t}" for i,t in notes)
+            handoff(db,ident,"Você","roteirista",text)
         elif op=="review":
             channel=db.execute("SELECT * FROM channels WHERE id=?",(p["channel"],)).fetchone()
             mode=data.get("mode")
@@ -473,3 +516,110 @@ def recover(db):
     for p in pending:
         handoff(db,p["id"],"coordenador",roles[p["phase"]],"Retomar a etapa pendente da fila.")
 
+
+
+STATIONS = [("pauta","Pauta","coordenador"),("roteiro","Roteiro","roteirista"),("narracao","Narração e trilha","produtor"),
+            ("montagem","Montagem","produtor"),("shorts","Shorts","produtor"),("capa","Capa","produtor"),
+            ("checagem","Checagem","coordenador"),("aprovacao","Aprovação","voce"),("agenda","Agenda","publicacao")]
+
+
+def render_progress(ident, version):
+    """Lê o render.log: (estação atual, bloco feito, total de blocos, short em produção)."""
+    path=directory(ident,version)/"render.log"
+    lines=path.read_text(encoding="utf8",errors="replace").splitlines() if path.exists() else []
+    done,total,short=0,0,""
+    station="narracao"
+    for line in lines:
+        if line.startswith("Bloco "):
+            done,total=(int(x) for x in line[6:].split("/"))
+        elif line.startswith("Etapa: "):
+            step=line[7:]
+            station={"montagem":"montagem","capa":"capa"}.get(step,"shorts")
+            short=step[-1] if step.startswith("shorts") else short
+    return station,done,total,short
+
+
+def factory():
+    """Linha de produção do pacote em foco, com o agente e a atividade de cada estação."""
+    with studio.database() as db:
+        rows=[dict(r) for r in db.execute("""SELECT p.*,j.coordenador_id,j.roteirista_id,j.produtor_id FROM packages p
+               JOIN jobs j ON j.id=p.job ORDER BY p.week DESC,p.id DESC""")]
+        busy=[r for r in rows if r["phase"].removeprefix("failed_") in ("writing","rendering","checking")]
+        focus=(busy or [r for r in rows if r["phase"]=="review"] or rows or [None])[0]
+        names={}
+        pieces=[]
+        if focus:
+            for role in studio.ROLES:
+                agent=studio.get_agent(db,focus[role+"_id"])
+                names[role]=agent["name"] if agent else role
+            pieces=[dict(r) for r in db.execute("SELECT kind,status,slot FROM pieces WHERE package=?",(focus["id"],))]
+    team=[]
+    try:
+        with studio.database() as db:
+            company=studio.paperclip.setting(db,"paperclip_company")
+        if company:
+            issues=studio.paperclip.api("/companies/"+company+"/issues")
+            doing={i.get("assigneeAgentId"):i.get("title") for i in issues if i.get("status")=="in_progress"}
+            for a in studio.paperclip.api("/companies/"+company+"/agents"):
+                team.append({"name":a.get("name"),"title":a.get("title") or "","status":a.get("status") or "idle",
+                             "task":doing.get(a.get("id"),"")})
+    except Exception as exc:
+        team=[{"name":"Paperclip","title":"","status":"error","task":str(exc)[:160]}]
+    if not focus:
+        return {"package":None,"stations":[],"team":team}
+    spec=json.loads(focus["spec"] or "{}")
+    phase=focus["phase"]
+    base=phase.removeprefix("failed_")
+    failed=phase.startswith("failed_")
+    keys=[s[0] for s in STATIONS]
+    progress=("narracao",0,0,"")
+    if base=="writing":
+        current="roteiro"
+    elif base=="rendering":
+        progress=render_progress(focus["id"],focus["version"])
+        current=progress[0]
+    elif base=="checking":
+        current="checagem"
+    else:
+        statuses={p["status"] for p in pieces}
+        if statuses and statuses<={"published"}:
+            current=None
+        elif statuses & {"approved","uploading","confirming","private","scheduled","published"}:
+            current="agenda"
+        else:
+            current="aprovacao"
+    at=keys.index(current) if current else len(keys)
+    blocks=spec.get("blocks") or []
+    manifest=directory(focus["id"],focus["version"])/"manifest.json"
+    outputs=json.loads(manifest.read_text(encoding="utf8"))["outputs"] if manifest.exists() and at>keys.index("capa") else {}
+    scheduled=sorted(p["slot"] for p in pieces if p["status"] in ("scheduled","approved") and p["slot"])
+    doing={
+        "pauta":"escolhendo o tema da semana",
+        "roteiro":"escrevendo as rodadas de "+spec.get("title",""),
+        "narracao":"gravando falas e trilha"+(f" · bloco {min(progress[1]+1,progress[2] or len(blocks))} de {progress[2] or len(blocks)}" if blocks else ""),
+        "montagem":"juntando as rodadas no episódio",
+        "shorts":"recortando o Short "+(progress[3] or "1"),
+        "capa":"desenhando a capa",
+        "checagem":"conferindo duração, áudio e formato das peças",
+        "aprovacao":"esperando o seu OK no painel",
+        "agenda":"preparando o envio" + (" para "+scheduled[0][:16].replace("T"," às ") if scheduled else ""),
+    }
+    done={
+        "pauta":spec.get("title",""),
+        "roteiro":f"{len(blocks)} rodadas"+(" · "+spec["contexto"]["modelo"] if spec.get("contexto") else ""),
+        "narracao":(f"{round(outputs['episodio']['seconds']/60,1)} min de áudio".replace(".",",") if outputs else "falas e trilha prontas"),
+        "montagem":"episódio montado",
+        "shorts":"2 Shorts recortados",
+        "capa":"capa pronta",
+        "checagem":"duração, áudio e formato conferidos",
+        "aprovacao":"aprovado por você",
+        "agenda":"publicado",
+    }
+    stations=[]
+    for i,(key,title,role) in enumerate(STATIONS):
+        state="done" if i<at else "queue" if i>at else ("failed" if failed else "waiting" if key=="aprovacao" else "working")
+        who={"voce":"Você","publicacao":"Publicação no YouTube"}.get(role) or names.get(role,role)
+        text=done[key] if state=="done" else (focus["error"][:200] or "etapa interrompida") if state=="failed" else doing[key] if state!="queue" else "na fila"
+        stations.append({"key":key,"title":title,"agent":who,"state":state,"text":text})
+    return {"package":{"id":focus["id"],"title":spec.get("title",""),"week":focus["week"],"phase":phase,"version":focus["version"]},
+            "stations":stations,"team":team}

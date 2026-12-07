@@ -692,6 +692,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(company_state())
             elif path == "/api/weekly":
                 return self.reply({**weekly.overview(),"token":TOKEN})
+            elif path == "/api/weekly/factory":
+                return self.reply(weekly.factory())
             elif re.fullmatch(r"/api/weekly/\d+",path):
                 return self.reply(weekly.detail(int(path.rsplit("/",1)[1])))
             elif path == "/oauth/youtube/callback":
@@ -771,7 +773,7 @@ def weekly_post(path,data,port):
         return weekly.profile_action(data)
     if path=="/api/weekly/create":
         return {"id":weekly.create_due(int(data["channel"]))}
-    match=re.fullmatch(r"/api/weekly/(\d+)/(review|revise|retry|resume-upload)",path)
+    match=re.fullmatch(r"/api/weekly/(\d+)/(review|revise|retry|resume-upload|note)",path)
     if not match:
         raise Problem("Operação desconhecida.",404)
     if match[2]=="resume-upload":

@@ -100,6 +100,33 @@ class WeeklyTest(unittest.TestCase):
             self.decision()
         self.assertEqual(self.row("corte2")["version"],1)
 
+    def test_factory_follows_package_through_stations(self):
+        board=weekly.factory()
+        self.assertEqual(board["package"]["id"],self.pid)
+        states={s["key"]:s["state"] for s in board["stations"]}
+        self.assertEqual(states["pauta"],"done")
+        self.assertEqual(states["roteiro"],"working")
+        self.assertEqual(states["agenda"],"queue")
+        self.prepare()
+        states={s["key"]:s["state"] for s in weekly.factory()["stations"]}
+        self.assertEqual(states["checagem"],"done")
+        self.assertEqual(states["aprovacao"],"waiting")
+
+    def test_batch_revision_records_owner_requests(self):
+        self.prepare()
+        weekly.action(self.pid,"note",{"version":1,"note":"Mais música, menos fala."})
+        with self.assertRaisesRegex(server.Problem,"andamento"):
+            weekly.action(self.pid,"revise",{"version":1,"edits":[{"block":1,"speech":"Oi","pause":1,"bpm":200}]})
+        weekly.action(self.pid,"revise",{"version":1,"note":"Abertura mais animada.","edits":[
+            {"block":0,"speech":"Olá! Vamos cantar?","pause":1,"note":"Mais curta."},
+            {"block":3,"speech":"Todo mundo!","pause":1.5,"bpm":120,"song":["Um!","Dois,","Três!","Vamos!"]}]})
+        detail=weekly.detail(self.pid)
+        self.assertEqual(detail["version"],2)
+        self.assertEqual(detail["spec"]["blocks"][3]["bpm"],120)
+        self.assertEqual(detail["spec"]["blocks"][3]["song"],["Um!","Dois,","Três!","Vamos!"])
+        self.assertEqual([(r["block"],r["body"]) for r in detail["requests"]],
+                         [(0,"Mais curta."),(None,"Abertura mais animada."),(None,"Mais música, menos fala.")])
+
     def test_approval_target_private_gate_integrity_and_schedule(self):
         self.prepare()
         with self.assertRaisesRegex(server.Problem,"Conecte"):

@@ -2,8 +2,8 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pacotes semanais · Corte</title><link rel="stylesheet" href="/style.css"><script src="/weekly.js" defer></script></head>
 <body><header><div class="wrap mast"><a class="brand" href="/#painel"><i aria-hidden="true"></i>Corte<span>/ Estúdio do YouTube</span></a><span class="host"><b></b> Sessão local</span></div></header>
 <nav aria-label="Navegação"><div class="wrap tabs"><a href="/#painel">Painel</a><a class="sel" href="/pacotes">Pacotes semanais</a><a href="/#setor/video">Produções</a><a href="/#equipe">Equipe</a></div></nav>
-<main class="wrap"><div class="page-heading"><div><h1>Pacotes semanais</h1><p class="lead">Episódio, cortes e agenda do canal.</p></div><button id="settings">Perfis e conexão</button></div>
-<div id="list"></div><section id="package" aria-label="Verificação do pacote"></section><p id="feedback" class="error" role="alert"></p></main>
+<main class="wrap pk-page"><div class="pk-layout"><aside class="pk-side"><nav id="menu" class="pk-menu" aria-label="Seções"></nav><div id="list" class="pk-list"></div><button id="settings" class="pk-settings">Perfis e conexão</button></aside>
+<div class="pk-main"><p id="feedback" class="error" role="alert"></p><section id="board" class="pk-board" aria-live="polite"></section><section id="package" class="pk-editor" aria-label="Edição do pacote" hidden></section></div></div></main>
 <dialog id="config"><form id="profile"><div class="row"><h2>Perfil do canal</h2><button type="button" id="close">Fechar</button></div>
 <label>Perfil<select name="id"></select></label><label>Nome do canal<input name="name" required maxlength="90"></label>
 <div class="grid2"><label>Nicho<input name="niche" required></label><label>Público<input name="audience" required></label></div>

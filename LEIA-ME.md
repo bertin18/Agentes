@@ -80,6 +80,18 @@ O Paperclip tem login próprio e pode ser acessado pela rede privada do Tailscal
 
 Para conferir: `npx --yes paperclipai@2026.1202.0 doctor --data-dir dados\paperclip`. A pasta `dados` não vai para o GitHub, então o token fica só neste PC. [Login de vários usuários](https://docs.paperclip.ing/how-to/enable-multi-user-login/) · [Acesso privado com Tailscale](https://docs.paperclip.ing/reference/deploy/tailscale-private-access/)
 
+## Pacotes semanais: aprovação, edição e Fábrica
+
+A aba **Pacotes semanais** (`/pacotes`) tem um menu lateral:
+
+- **Aprovação**: totais de peças aguardando, aprovadas, agendadas e publicadas, e a fila de episódios com capa, duração, selos de checagem (áudio, duração, Shorts, formato e sincronia) e os dois Shorts de cada episódio logo abaixo. **Aprovar** abre a publicação do pacote com as peças marcadas; **Revisar** abre a edição.
+- **Agenda**, **Shorts** e **Publicados**: as peças por data, todos os cortes e o que já está no YouTube.
+- **Fábrica**: a linha de produção do pacote em andamento (Pauta, Roteiro, Narração e trilha, Montagem, Shorts, Capa, Checagem, Aprovação e Agenda), com o agente de cada estação, o estado e o que está fazendo agora, além da equipe do Paperclip. A tela atualiza a cada 5 segundos.
+
+Na edição de um pacote, o player tem abas para o episódio e os Shorts e botões que pulam para cada rodada. Em **Roteiro por rodada**, altere fala, andamento (BPM), pausa e versos do refrão, e comente cada rodada. Em **Pedido de alterações**, escreva o que quer mudar: **Produzir nova versão** refaz só as rodadas alteradas; **Só salvar o comentário** registra o pedido sem refazer o vídeo. Os comentários seguem para a equipe no Paperclip e os gerais entram na próxima pauta do roteirista com Claude.
+
+O canal musical usa o formato `musical`: trilha original contínua (bateria, baixo, acordes e melodia), falas curtas por cima da música, três chamadas e respostas por rodada e um refrão no fim de cada jogo.
+
 ## Roteirista com Claude e contexto da empresa
 
 A cada pauta semanal, o roteirista usa o Claude Opus 5.5 (`claude-opus-5-5`) para propor o tema, os jogos ou os blocos narrados, a abertura e o encerramento. Ele recebe como contexto o relatório mais recente do Analista de métricas e o ranking mais recente da pesquisa de nichos, e registra quais recomendações aplicou. No painel de pacotes, abra **Contexto usado pelo roteirista** para ver as fontes e as recomendações usadas. O mesmo resumo segue para o produtor na tarefa do Paperclip. Os roteiros curtos feitos com Ollama também recebem um resumo desse contexto.

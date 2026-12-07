@@ -16,7 +16,8 @@ SYSTEM = """Você é o roteirista do Estúdio Corte, que produz vídeos para You
 Escreva textos originais, sem personagens, marcas ou músicas de terceiros. Não invente fatos.
 A meta da empresa é publicar em volume com alcance crescente.
 Você recebe o perfil do canal, as pautas já usadas e o contexto mais recente da empresa: o relatório do Analista
-de métricas e o ranking da pesquisa de nichos. Use esse contexto quando ele se aplicar ao canal e diga, em
+de métricas e o ranking da pesquisa de nichos. Em "pedidos_do_dono" vêm os comentários do dono sobre as últimas
+pautas: siga-os sempre que couberem no formato. Use esse contexto quando ele se aplicar ao canal e diga, em
 "recomendacoes_usadas", quais recomendações você aplicou e como. Se nada se aplicar, deixe a lista vazia."""
 
 RITMOS = {
@@ -54,7 +55,10 @@ RULES = {
     "ritmos": """Formato: brincadeira musical para crianças pequenas, episódio de 8 a 10 minutos.
 Proponha o tema da semana: um título curto (até 60 caracteres), o objetivo pedagógico (até 120 caracteres),
 exatamente três nomes de jogos (até 40 caracteres cada), uma frase de abertura (até 200 caracteres) e uma frase
-de encerramento (até 200 caracteres). Os ritmos, gestos e falas de cada rodada são gerados pelo estúdio.""",
+de encerramento (até 200 caracteres). O episódio é musical: a trilha original toca sem parar, as falas entram
+por cima da música e cada jogo termina com um refrão de palmas e gestos. Por isso, a abertura e o encerramento
+devem ser curtos, alegres e fáceis de cantar junto (de preferência até 90 caracteres). Os ritmos, gestos, refrões
+e falas de cada rodada são gerados pelo estúdio.""",
     "narrado": """Formato: episódio narrado. Escreva de 6 a 14 blocos; cada bloco tem um título (até 90 caracteres)
 e a fala completa (até 2500 caracteres). Em "cortes", indique dois índices distintos (começando em 0) de blocos
 que funcionem sozinhos como Shorts de 25 a 45 segundos. Em "referencia", resuma as fontes ou ideias usadas.""",
@@ -96,6 +100,8 @@ def ask(fmt, spec, ctx):
     anthropic, api = client()
     profile = {k: v for k, v in spec["profile"].items() if k != "catalog"}
     data = {"perfil": profile, "semana": spec["week"], "pautas_anteriores": [p["theme"] for p in spec["previous"]][-12:]}
+    if spec.get("pedidos"):
+        data["pedidos_do_dono"] = spec["pedidos"]
     if fmt == "narrado":
         used = {p["theme"] for p in spec["previous"]}
         data["ideias_do_catalogo"] = [{"titulo": e["title"], "objetivo": e["goal"], "referencia": e["reference"]}
@@ -129,7 +135,7 @@ def from_ritmos(spec, answer):
     idea = (fit(answer["titulo"], 60, "título"), fit(answer["objetivo"], 120, "objetivo"), games)
     plan = episode.plan(spec["profile"], spec["previous"], spec["week"], idea=idea)
     opening = fit(answer["abertura"], 200, "abertura")
-    prefix = "Olá! Hoje vamos brincar de " + idea[0].lower() + ". "
+    prefix = episode.OPENING + idea[0] + ". "
     first = plan["blocks"][0]["speech"]
     if first.startswith(prefix):
         plan["blocks"][0]["speech"] = opening + " " + first[len(prefix):]
