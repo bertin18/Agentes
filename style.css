@@ -236,3 +236,9 @@ button.link{background:none;border:0;padding:0;color:#5a3fb0;font-weight:600;cur
 @media(max-width:850px){.pron li{grid-template-columns:1fr}}
 .agenda-note{display:grid;gap:2px;background:#efeafc;border:1px solid #d6ccf5;border-radius:12px;padding:12px 14px;font-size:14px}
 .seal.warn{background:#fff0bf;color:#6b4d00}
+.ai-edits{max-height:none}
+.ai-edits>li{white-space:normal}
+.ai-edits p{margin:4px 0}
+.ai-edits ul{margin:4px 0 0;padding-left:18px}
+.ai-edits .warn-list li{color:var(--dim)}
+.ai-edits ul li{background:none;padding:0;border-radius:0}

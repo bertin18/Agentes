@@ -45,15 +45,28 @@ function player() {
     '<div class="pk-screen '+(item.kind==="episodio"?"wide":"tall")+'"><video id="video" controls preload="metadata" playsinline '+(item.kind==="episodio"?'poster="'+url+'capa.jpg?h='+String(pack.manifest.coverHash||"").slice(0,8)+'"':'')+' src="'+url+item.kind+'.mp4"></video></div>'+chapters;
 }
 
+function aiPanel() {
+  const spec=pack.spec, list=(spec.edicoes_ia||[]).slice().reverse();
+  const pending=spec.pedido_ia && ["writing","failed_writing"].includes(pack.phase);
+  if(!list.length && !pending) return "";
+  const items=list.map(e=>'<li><div class="row"><strong>Revisão '+e.versao+'</strong><span class="meta">'+when(e.quando)+'</span></div>'+
+    '<p class="meta">Pedido: '+esc(e.pedido)+'</p><p>'+esc(e.resumo)+'</p>'+
+    ((e.mudancas||[]).length?'<ul>'+e.mudancas.map(m=>'<li>'+esc(m)+'</li>').join("")+'</ul>':'')+
+    ((e.nao_possivel||[]).length?'<p class="meta">Não deu para fazer ainda:</p><ul class="warn-list">'+e.nao_possivel.map(m=>'<li>'+esc(m)+'</li>').join("")+'</ul>':'')+'</li>').join("");
+  return '<section class="pk-section"><div class="row"><h3>Edições da IA</h3><span class="meta">o que mudou em cada versão</span></div>'+
+    (pending?'<p class="pk-alert">'+(pack.phase==="writing"?'A IA de edição está aplicando: ':'A IA de edição parou neste pedido: ')+esc(spec.pedido_ia)+'</p>':'')+
+    (items?'<ol class="pk-requests ai-edits">'+items+'</ol>':'')+'</section>';
+}
+
 function requestPanel() {
   const changed=Object.keys(edits).map(Number).sort((a,b)=>a-b);
   const note=$("#note")?.value || "";
   const history=pack.requests.length ? '<ol class="pk-requests">'+pack.requests.map(r=>'<li><span>'+when(r.stamp)+' · revisão '+r.version+(r.block==null?'':' · rodada '+(r.block+1))+'</span>'+esc(r.body)+'</li>').join("")+'</ol>' : '<p class="meta">Nenhum pedido ainda.</p>';
   return '<h3>Pedido de alterações</h3>'+
-    '<label for="note">O que você quer mudar?</label><textarea id="note" rows="6" maxlength="2000" placeholder="Ex.: deixar a abertura mais animada, trocar o refrão do segundo jogo, menos fala no fim.">'+esc(note)+'</textarea>'+
-    '<p class="meta">O comentário fica registrado, segue para a equipe no Paperclip e entra nas próximas pautas.</p>'+
+    '<label for="note">O que você quer mudar neste vídeo?</label><textarea id="note" rows="6" maxlength="2000" placeholder="Ex.: voz mais infantil e divertida, mostrar o som de cada gesto antes da criança tentar, criar um personagem que apresente o vídeo.">'+esc(note)+'</textarea>'+
+    '<p class="meta">A IA de edição aplica o pedido nesta versão: falas, refrão, voz, ritmo, som de guia e personagem. Peça de novo na versão seguinte até ficar bom. O pedido também entra nas próximas pautas.</p>'+
     '<div class="pk-changes">'+(changed.length?'<strong>'+changed.length+(changed.length>1?' rodadas alteradas':' rodada alterada')+'</strong> · '+changed.map(i=>'<button type="button" class="chip" data-open="'+i+'">'+(i+1)+'</button>').join(""):'<span class="meta">Nenhuma rodada editada: "Refazer o pacote" gera de novo o vídeo e os Shorts com o mesmo roteiro, já com capas, legendas e conferência de pronúncia. Para mudar falas, ritmo ou refrão, edite as rodadas abaixo.</span>')+'</div>'+
-    '<div class="actions stack"><button type="button" class="primary" data-produce '+(canAdjust()?'':'disabled')+'>'+(changed.length?'Produzir nova versão':'Refazer o pacote')+'</button>'+
+    '<div class="actions stack"><button type="button" class="primary" data-produce '+(canAdjust()?'':'disabled')+'>'+(changed.length||note.trim()?'Produzir nova versão':'Refazer o pacote')+'</button>'+
     '<button type="button" data-note>Só salvar o comentário</button>'+(changed.length?'<button type="button" class="quiet" data-discard>Descartar alterações</button>':'')+'</div>'+
     (canAdjust()?'':'<p class="meta">'+esc(label(pack.phase))+': as rodadas ficam editáveis quando o pacote volta para verificação.</p>')+
     '<details><summary>Pedidos anteriores ('+pack.requests.length+')</summary>'+history+'</details>';
@@ -119,7 +132,7 @@ function renderPackage() {
   $("#package").innerHTML=
     '<div class="pk-head"><div><p class="meta">'+esc(spec.profile.name)+' · Semana de '+period(spec.week)+' · revisão '+pack.version+'</p><h2>'+esc(spec.title)+'</h2><p class="lead">'+esc(spec.novelty)+'</p></div><span class="pk-status '+tone(pack.phase)+'">'+esc(label(pack.phase))+'</span></div>'+
     (pack.sync?'<p class="meta">'+esc(pack.sync)+'</p>':'')+(pack.error?'<div class="pk-alert"><p>'+esc(pack.error)+'</p><button data-retry>Retomar produção</button></div>':'')+
-    '<div class="pk-stage"><div class="pk-player">'+player()+'</div><aside class="pk-request" id="request">'+requestPanel()+'</aside></div>'+
+    '<div class="pk-stage"><div class="pk-player">'+player()+'</div><aside class="pk-request" id="request">'+requestPanel()+'</aside></div>'+aiPanel()+
     (canReview && pack.manifest.covers?'<section class="pk-section"><div class="row"><h3>Capa do episódio</h3><span class="meta">Clique para escolher a capa que vai para o YouTube</span></div><div class="covers">'+pack.manifest.covers.map((c,i)=>'<button type="button" class="cover-pick'+(pack.manifest.coverChoice===i+1?' sel':'')+'" data-cover="'+(i+1)+'" aria-pressed="'+(pack.manifest.coverChoice===i+1)+'"><img src="/pacotes/'+pack.id+'/r'+pack.version+'/'+c.file+'" alt="Capa '+(i+1)+'"><span>'+(pack.manifest.coverChoice===i+1?'✓ Escolhida':'Capa '+(i+1))+'</span></button>').join("")+'</div></section>':'')+
     (pack.manifest.pronunciation?'<section class="pk-section"><div class="row"><h3>Pronúncia</h3><span class="seal '+(pack.manifest.pronunciation.ok?'ok':'warn')+'">'+esc(pack.manifest.pronunciation.summary)+'</span></div>'+(pack.manifest.pronunciation.flagged.length?'<p class="meta">O reconhecimento de fala entendeu estas falas de outro jeito. Ouça no episódio e, se a voz errou, reescreva a fala na rodada.</p><ul class="pron">'+pack.manifest.pronunciation.flagged.map(f=>{const i=blocks.findIndex(b=>[b.speech,b.response,b.closing,...(b.song||[])].includes(f.text));return '<li><span><b>Roteiro:</b> '+esc(f.text)+'</span><span><b>Ouvido:</b> '+esc(f.heard)+'</span>'+(i>=0?'<button type="button" class="link" data-open="'+i+'">Rodada '+(i+1)+'</button>':'')+'</li>';}).join("")+'</ul>':'<p class="meta">Todas as falas foram reconhecidas como estão no roteiro.</p>')+'</section>':'')+
     (blocks.length?'<section class="pk-section"><div class="row"><h3>Roteiro por rodada</h3><span class="meta">'+blocks.length+' rodadas · clique para editar</span></div><ol class="pk-rounds">'+blocks.map(round).join("")+'</ol></section>':'')+
@@ -328,7 +341,8 @@ function seek(seconds) {
   video.scrollIntoView({block:"nearest",behavior:"smooth"});
 }
 
-$("#package").addEventListener("input",e=>{dirty=true;if(e.target.closest("[data-round]"))record(e.target);});
+$("#package").addEventListener("input",e=>{dirty=true;if(e.target.closest("[data-round]"))record(e.target);
+  if(e.target.id==="note"){const b=document.querySelector("[data-produce]");if(b)b.textContent=Object.keys(edits).length||e.target.value.trim()?"Produzir nova versão":"Refazer o pacote";}});
 $("#package").onclick=e=>{
   const b=e.target.closest("button");
   if(!b)return;
@@ -349,9 +363,9 @@ $("#package").onclick=e=>{
   if(b.hasAttribute("data-produce")){
     const list=Object.entries(edits).map(([i,v])=>({block:Number(i),...v}));
     const note=$("#note").value.trim();
-    if(!list.length && !confirm("Refazer o vídeo e os dois Shorts com o mesmo roteiro?"+(note?" O comentário fica registrado para a equipe.":"")))return;
+    if(!list.length && !note && !confirm("Refazer o vídeo e os dois Shorts com o mesmo roteiro?"))return;
     b.disabled=true;
-    action("revise",{edits:list,note}).then(()=>{edits={};$("#note").value="";refreshRequest();notice("Nova versão enviada para produção.");}).catch(error=>{b.disabled=false;showError(error);});
+    action("revise",{edits:list,note}).then(()=>{edits={};$("#note").value="";refreshRequest();notice(note?"Pedido enviado: a IA de edição está aplicando na nova versão.":"Nova versão enviada para produção.");}).catch(error=>{b.disabled=false;showError(error);});
     return;
   }
   if(b.hasAttribute("data-all")){dirty=true;document.querySelectorAll("[data-select]").forEach(c=>c.checked=true);return;}

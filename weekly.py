@@ -229,6 +229,17 @@ def work(ident, role):
             if "blocks" not in spec:
                 import roteirista_ia
                 spec=roteirista_ia.plan(spec)
+            if spec.get("pedido_ia"):
+                import editor_ia
+                def keepalive():
+                    with studio.database() as db:
+                        if package(db,ident)["claim"]!=claim:
+                            raise RuntimeError("Execução substituída.")
+                        db.execute("UPDATE packages SET touched=? WHERE id=?",(time.time(),ident))
+                try:
+                    spec=editor_ia.apply(spec,spec["pedido_ia"],p["version"],keepalive)
+                except editor_ia.EditorError as exc:
+                    raise studio.Problem("IA de edição: "+str(exc)) from exc
             (folder/"roteiro.json").write_text(dump(spec),encoding="utf8")
         elif phase=="rendering":
             runtime=Path(os.environ.get("CORTE_RUNTIME",ROOT/"dados/runtime"))
@@ -458,8 +469,11 @@ def action(ident,op,data):
                     notes.append((index,studio.clean(edit["note"],500,"comentário da rodada")))
                 affected+=[k for k,r in rows.items() if index in json.loads(r["origin"])["indices"] and k not in affected]
                 lines.append(str(index+1))
-            if not edits:
-                # Sem rodada editada: refaz o pacote inteiro com o mesmo roteiro (ganha capas, legendas e pronúncia novas).
+            if note:
+                # o pedido geral vai para a IA de edição, que pode mudar qualquer rodada, voz ou personagem
+                spec["pedido_ia"]=note
+            if not edits or note:
+                # Refaz o pacote inteiro (ganha capas, legendas e pronúncia novas).
                 affected=[k for k in ("episodio","corte1","corte2") if k in rows]
             if any(rows[k]["status"] in ACTIVE or rows[k]["remote"] or rows[k]["session"] for k in affected):
                 raise studio.Problem("Uma das peças afetadas já está em envio ou publicada.",409)
@@ -472,9 +486,9 @@ def action(ident,op,data):
             for index,text in notes:
                 db.execute("INSERT INTO package_requests(package,version,stamp,block,body) VALUES(?,?,?,?,?)",(ident,p["version"]+1,stamp,index,text))
             text=(("Ajuste solicitado na rodada " if len(lines)==1 else "Ajustes solicitados nas rodadas ")+", ".join(lines) if lines
-                  else "Nova versão completa com o mesmo roteiro")+". Peças afetadas: "+", ".join(affected)
+                  else "Nova versão completa" if note else "Nova versão completa com o mesmo roteiro")+". Peças afetadas: "+", ".join(affected)
             if note:
-                text+="\nPedido do dono: "+note
+                text+="\nPedido do dono para a IA de edição aplicar nesta versão: "+note
             text+="".join(f"\nRodada {i+1}: {t}" for i,t in notes)
             handoff(db,ident,"Você","roteirista",text)
         elif op=="review":

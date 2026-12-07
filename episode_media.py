@@ -15,7 +15,7 @@ import wave
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from piper_tts import PiperVoice
+from piper_tts import PiperVoice, SynthesisConfig
 from episode import GESTURES, digest
 
 ROOT = Path(__file__).resolve().parent
@@ -26,6 +26,21 @@ RATE = 22050
 COLORS = {"clap":"#e8ae49","tap":"#68bdb0","foot":"#bc9ddb","rest":"#9cb7ca"}
 SIZE = {"long":(1280,720),"short":(720,1280)}
 VOICE = None
+# Ajustes do pacote (spec["voz"] e spec["personagem"]); os padrões mantêm a voz e as telas originais.
+TONE = 0.0
+SPEED = 1.0
+MASCOT = None
+NAMES = {"clap": "palma", "foot": "pé", "tap": "joelho"}
+
+
+def configure(spec):
+    """Lê voz e personagem do roteiro. Tom em semitons (0 a 7) e velocidade de 0,8 a 1,3."""
+    global TONE, SPEED, MASCOT
+    voz = spec.get("voz") or {}
+    TONE = float(min(7, max(0, voz.get("tom", 0))))
+    SPEED = float(min(1.3, max(.8, voz.get("velocidade", 1))))
+    MASCOT = spec.get("personagem") or None
+    return [TONE, SPEED, MASCOT] if (TONE or SPEED != 1 or MASCOT) else None
 
 
 def binary(name):
@@ -62,9 +77,13 @@ def atomic_json(path, data):
     tmp.replace(path)
 
 
+def voice_key(text):
+    return digest([VOICE_HASH, text] + ([TONE, SPEED] if TONE or SPEED != 1 else []))
+
+
 def voice_data(text, cache):
     global VOICE
-    key = digest([VOICE_HASH, text])
+    key = voice_key(text)
     file = cache / (key+".wav")
     if not file.exists():
         if VOICE is None:
@@ -73,8 +92,18 @@ def voice_data(text, cache):
                 raise RuntimeError("Modelo de voz diferente da revisão selecionada.")
             VOICE = PiperVoice.load(model)
         tmp = file.with_suffix(".part")
+        ratio = 2**(TONE/12)
+        config = SynthesisConfig(length_scale=ratio/SPEED) if TONE or SPEED != 1 else None
         with wave.open(str(tmp),"wb") as wav:
-            VOICE.synthesize_wav(text,wav)
+            VOICE.synthesize_wav(text,wav,syn_config=config)
+        if TONE:
+            # voz mais aguda e leve: sintetiza mais lenta e reamostra, mantendo a duração e subindo o tom
+            with wave.open(str(tmp),"rb") as wav:
+                raw = np.frombuffer(wav.readframes(wav.getnframes()),dtype="<i2").astype(np.float32)
+            shifted = np.interp(np.arange(0, len(raw)-1, ratio), np.arange(len(raw)), raw)
+            with wave.open(str(tmp),"wb") as wav:
+                wav.setparams((1, 2, RATE, 0, "NONE", ""))
+                wav.writeframes(np.clip(shifted, -32768, 32767).round().astype("<i2").tobytes())
         tmp.replace(file)
     with wave.open(str(file),"rb") as wav:
         if wav.getframerate()!=RATE or wav.getnchannels()!=1:
@@ -169,9 +198,12 @@ def score_musical(block, cache, folder):
     mark(count, "voice", block["game"])
     pos += count
     pattern = block["beats"]
+    guide = float(min(.6, max(0, block.get("guia", 0))))
     for cycle in range(3):
         for i, kind in enumerate(pattern):
             hits.append((pos+i, kind, 1))
+            if cycle == 0 and block.get("nomes") and kind != "rest":
+                say(NAMES[kind], pos+i)
         for i, kind in enumerate(pattern):
             cues.append((pos+i, kind, GESTURES[kind][0], i))
         pos += 8
@@ -182,6 +214,8 @@ def score_musical(block, cache, folder):
         for i, kind in enumerate(pattern):
             if cycle == 2:
                 hits.append((pos+i, kind, .55))
+            elif guide:
+                hits.append((pos+i, kind, guide))
             cues.append((pos+i, kind, "Juntos!" if cycle == 2 else "Sua vez", i))
         pos += 8
     for line, text in enumerate(block.get("song", [])):
@@ -296,7 +330,7 @@ def pronunciation(spec, cache):
     model = None
     checked, flagged = 0, []
     for text in spoken_texts(spec):
-        key = digest([VOICE_HASH, text])
+        key = voice_key(text)
         file = cache/(key+".wav")
         if not file.exists():
             continue
@@ -386,7 +420,7 @@ def art(size, block, cue, cover=False):
     draw=ImageDraw.Draw(canvas)
     def title(text,y,px,color):
         font=typeface(px)
-        while draw.textlength(text,font=font)>w*.87 and px>18:
+        while draw.textlength(text,font=font)>w*(.7 if MASCOT and not cover else .87) and px>18:
             px-=2
             font=typeface(px)
         draw.text((w/2,y),text,font=font,anchor="mm",fill=color)
@@ -424,7 +458,30 @@ def art(size, block, cue, cover=False):
             xx=w*.28+i*w*.44/7
             rr=9 if i!=cue["step"] else 14
             draw.ellipse((xx-rr,h*.87-rr,xx+rr,h*.87+rr),fill=color if i==cue["step"] else "#56717a")
+    if MASCOT and not cover:
+        mascot(draw,w,h,cue)
     return canvas
+
+
+def mascot(draw, w, h, cue):
+    """Personagem do canal no canto da tela: pula na batida e abre a boca quando fala ou canta."""
+    r = int(min(w, h)*.075)
+    # no episódio fica embaixo à direita; no Short, à direita entre o título e a forma (longe dos pontinhos)
+    x = int(w*(.87 if w > h else .86))
+    y = int(h*(.8 if w > h else .28)) - (int(r*.18) if cue.get("pulse") else 0)
+    color = MASCOT.get("cor") or "#ff8a65"
+    draw.ellipse((x-r, y-r, x+r, y+r), fill=color)
+    for side in (-1, 1):
+        ex, ey = x+side*int(r*.36), y-int(r*.2)
+        draw.ellipse((ex-r*.2, ey-r*.24, ex+r*.2, ey+r*.24), fill="#ffffff")
+        draw.ellipse((ex-r*.09, ey-r*.06, ex+r*.09, ey+r*.14), fill="#1d1b2e")
+    if cue["kind"] in ("voice", "song"):
+        draw.ellipse((x-r*.26, y+r*.18, x+r*.26, y+r*.62), fill="#1d1b2e")
+    else:
+        draw.arc((x-r*.4, y, x+r*.4, y+r*.55), 20, 160, fill="#1d1b2e", width=max(3, r//12))
+    name = str(MASCOT.get("nome") or "")[:16]
+    if name:
+        draw.text((x, y+r*1.38), name, font=typeface(max(16, r//2)), anchor="mm", fill="#fff7df")
 
 
 COVER_STYLES = [
@@ -555,8 +612,9 @@ def render(spec, destination):
     voice_cache.mkdir(exist_ok=True)
     blocks=[]
     elapsed=0.
+    extra=configure(spec)
     for index,block in enumerate(spec["blocks"]):
-        folder=cache/digest([block,VOICE_HASH,"media-v1"])
+        folder=cache/digest([block,VOICE_HASH,"media-v1"]+([extra] if extra else []))
         folder.mkdir(exist_ok=True)
         cuefile=folder/"cues.json"
         if not cuefile.exists() or not (folder/"subs.json").exists():

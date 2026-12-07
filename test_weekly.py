@@ -114,6 +114,55 @@ class WeeklyTest(unittest.TestCase):
         for kind in ("episodio","corte1","corte2"):
             self.assertEqual(self.row(kind)["status"],"adjustment")
 
+    def test_owner_request_is_applied_by_editing_ai(self):
+        import editor_ia
+        self.prepare()
+        weekly.action(self.pid,"revise",{"version":1,"edits":[],"note":"Voz infantil, mostrar o som e criar um personagem."})
+        answer={"resumo":"Voz mais leve e o Tico apresenta.","mudancas":["Tom da voz +5","Personagem Tico"],
+                "nao_possivel":["Voz de criança real"],
+                "episodio":{"voz":{"tom":12,"velocidade":1.1},"personagem":{"nome":"Tico","cor":"#ffaa00"}},
+                "rodadas":[{"indice":0,"speech":"Oi! Eu sou o Tico!","guia":2,"nomes":True,"bpm":300},{"indice":99,"speech":"x"}]}
+        with patch.object(editor_ia,"ask",return_value=answer) as ask:
+            weekly.work(self.pid,"roteirista")
+        self.assertIn("Voz infantil",ask.call_args[0][0])
+        p=weekly.detail(self.pid)
+        spec=p["spec"]
+        self.assertEqual(p["phase"],"rendering")
+        self.assertEqual(spec["voz"],{"tom":7.0,"velocidade":1.1})
+        self.assertEqual(spec["personagem"]["nome"],"Tico")
+        self.assertEqual((spec["blocks"][0]["speech"],spec["blocks"][0]["guia"],spec["blocks"][0]["nomes"],spec["blocks"][0]["bpm"]),
+                         ("Oi! Eu sou o Tico!",.6,True,130))
+        self.assertNotIn("pedido_ia",spec)
+        edit=spec["edicoes_ia"][-1]
+        self.assertEqual((edit["versao"],edit["mudancas"],edit["nao_possivel"]),(2,["Tom da voz +5","Personagem Tico"],["Voz de criança real"]))
+
+    def test_editing_ai_retries_when_video_would_be_too_long(self):
+        import editor_ia
+        self.prepare()
+        spec=weekly.detail(self.pid)["spec"]
+        long={"resumo":"Mais falas.","rodadas":[{"indice":i,"speech":"Muito bem, "*30} for i in range(len(spec["blocks"]))]}
+        fine={"resumo":"Abertura nova.","rodadas":[{"indice":0,"speech":"Oi, turma!"}]}
+        with patch.object(editor_ia,"ask",side_effect=[long,fine]) as ask:
+            spec=editor_ia.apply(spec,"Mais falas.",2)
+        self.assertEqual(ask.call_count,2)
+        self.assertIn("não coube no tempo",ask.call_args[0][0])
+        self.assertEqual(spec["blocks"][0]["speech"],"Oi, turma!")
+        self.assertTrue(spec["blocks"][1]["speech"]!="Muito bem, "*30)
+        with patch.object(editor_ia,"ask",side_effect=[long,long]):
+            with self.assertRaisesRegex(editor_ia.EditorError,"fora do tempo"):
+                editor_ia.apply(spec,"Mais falas.",3)
+
+    def test_editing_ai_failure_stops_before_rendering(self):
+        import editor_ia
+        self.prepare()
+        weekly.action(self.pid,"revise",{"version":1,"edits":[],"note":"Mais animado."})
+        with patch.object(editor_ia,"ask",side_effect=editor_ia.EditorError("sem login")):
+            weekly.work(self.pid,"roteirista")
+        p=weekly.detail(self.pid)
+        self.assertEqual(p["phase"],"failed_writing")
+        self.assertIn("IA de edição: sem login",p["error"])
+        self.assertEqual(p["spec"]["pedido_ia"],"Mais animado.")
+
     def test_cover_choice_updates_manifest_until_approval(self):
         self.prepare()
         folder=weekly.directory(self.pid,1)

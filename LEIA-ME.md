@@ -88,7 +88,9 @@ A aba **Pacotes semanais** (`/pacotes`) tem um menu lateral:
 - **Agenda**, **Shorts** e **Publicados**: as peças por data, todos os cortes e o que já está no YouTube.
 - **Fábrica**: a linha de produção do pacote em andamento (Pauta, Roteiro, Narração e trilha, Montagem, Shorts, Capa, Checagem, Aprovação e Agenda), com o agente de cada estação, o estado e o que está fazendo agora, além da equipe do Paperclip. A tela atualiza a cada 5 segundos.
 
-Na edição de um pacote, o player tem abas para o episódio e os Shorts e botões que pulam para cada rodada. Em **Roteiro por rodada**, altere fala, andamento (BPM), pausa e versos do refrão, e comente cada rodada. Em **Pedido de alterações**, escreva o que quer mudar: **Produzir nova versão** refaz só as rodadas alteradas; **Só salvar o comentário** registra o pedido sem refazer o vídeo. Os comentários seguem para a equipe no Paperclip e os gerais entram na próxima pauta do roteirista com Claude.
+Na edição de um pacote, o player tem abas para o episódio e os Shorts e botões que pulam para cada rodada. Em **Roteiro por rodada**, altere fala, andamento (BPM), pausa e versos do refrão, e comente cada rodada. Em **Pedido de alterações**, escreva o que quer mudar neste vídeo e clique em **Produzir nova versão**: a **IA de edição** aplica o pedido no roteiro do próprio pacote (falas, refrão, andamento, pausa, som de guia, nomes dos gestos, tom e velocidade da voz e um mascote no canto da tela) e a seção **Edições da IA** mostra o que mudou em cada versão e o que ainda não dá para fazer. Repita até ficar bom. Sem pedido e sem rodada editada, o botão vira **Refazer o pacote** (mesmo roteiro). **Só salvar o comentário** registra o pedido sem refazer o vídeo. Os comentários seguem para a equipe no Paperclip e os gerais entram na próxima pauta.
+
+A IA de edição usa o Claude Code já conectado na sua assinatura (`claude -p`, modelo `opus`, sem ferramentas), então não precisa de chave da API. Troque o modelo com `CORTE_EDITOR_MODELO` e o executável com `CORTE_CLAUDE`. A voz continua sendo a do Cadu: o tom mais agudo deixa um jeito de desenho animado, mas não é voz de criança.
 
 A produção também entrega:
 
