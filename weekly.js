@@ -248,6 +248,19 @@ function renderBoard() {
   $("#board").innerHTML=render();
 }
 
+// Pacotes antigos (ou um servidor ainda sem reiniciar) podem vir sem os campos novos.
+function normal(d) {
+  if(!d || typeof d!=="object") return d;
+  d.requests=d.requests||[];d.items=d.items||[];d.manifest=d.manifest||{};d.spec=d.spec||{};d.channel=d.channel||{};
+  d.spec.profile=d.spec.profile||{};
+  for(const item of d.items){item.metrics=item.metrics||{};item.origin=item.origin||{};}
+  const p=d.manifest.pronunciation;
+  if(p){p.flagged=p.flagged||[];p.summary=p.summary||"";}
+  const ctx=d.spec.contexto;
+  if(ctx){ctx.fontes=ctx.fontes||[];ctx.aplicadas=ctx.aplicadas||[];}
+  return d;
+}
+
 async function load(force=true) {
   const current=++seq;
   const r=route();
@@ -255,7 +268,7 @@ async function load(force=true) {
   if(current!==seq) return;
   summary=data;
   if(r.view==="pacote"){
-    const detail=await api("/"+r.id);
+    const detail=normal(await api("/"+r.id));
     if(current!==seq) return;
     const switching=view!=="pacote" || selectedId!==r.id;
     view="pacote";selectedId=r.id;
@@ -273,7 +286,7 @@ async function load(force=true) {
     return;
   }
   view=r.view;
-  const list=await Promise.all(data.packages.slice(0,20).map(p=>api("/"+p.id)));
+  const list=await Promise.all(data.packages.slice(0,20).map(p=>api("/"+p.id).then(normal)));
   const factory=view==="fabrica"?await api("/factory"):board;
   if(current!==seq) return;
   if(!force && JSON.stringify(list)===JSON.stringify(details) && JSON.stringify(factory)===JSON.stringify(board)) return;
