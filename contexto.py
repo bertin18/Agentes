@@ -1,10 +1,12 @@
-"""Contexto editorial do roteirista: relatórios do Analista de métricas e rankings da pesquisa de nichos.
+"""Contexto editorial do roteirista: relatórios do Analista de métricas, rankings da pesquisa de nichos e
+padrões de vídeos virais aprendidos pelo aprendiz (aprendiz_contexto.py).
 
 Os relatórios são produzidos no Paperclip. Este módulo copia os concluídos para o SQLite do Corte
 e mantém uma cópia legível em dados/contexto/contexto.md.
 """
 import time
 
+import aprendiz_contexto
 import paperclip_bridge
 import server as studio
 
@@ -13,7 +15,7 @@ SOURCES = {
     "Relatório semanal de métricas": "metricas",
     "Pesquisa semanal de nichos rentáveis": "nichos",
 }
-LABELS = {"metricas": "Relatório de métricas", "nichos": "Pesquisa de nichos"}
+LABELS = {"metricas": "Relatório de métricas", "nichos": "Pesquisa de nichos", "aprendiz": aprendiz_contexto.LABEL}
 LIMIT = 12000
 
 
@@ -54,7 +56,11 @@ def latest():
     with studio.database() as db:
         rows = db.execute("""SELECT kind,label,body,stamp FROM insights i WHERE stamp=(SELECT MAX(stamp) FROM insights
                              WHERE kind=i.kind) ORDER BY kind""").fetchall()
-    return {r["kind"]: {"label": r["label"], "body": r["body"], "stamp": r["stamp"]} for r in rows}
+    ctx = {r["kind"]: {"label": r["label"], "body": r["body"], "stamp": r["stamp"]} for r in rows}
+    learned = aprendiz_contexto.latest()
+    if learned:
+        ctx["aprendiz"] = learned
+    return ctx
 
 
 def sources(ctx):
