@@ -5,6 +5,8 @@ Credenciais, na ordem: variável ANTHROPIC_API_KEY, arquivo dados/anthropic-key.
 """
 import json
 import os
+import re
+import unicodedata
 
 import contexto
 import episode
@@ -51,6 +53,62 @@ NARRADO = {
     "additionalProperties": False,
 }
 
+CURIOSIDADES = {
+    "type": "object",
+    "properties": {
+        "titulo": {"type": "string"},
+        "objetivo": {"type": "string"},
+        "descricao": {"type": "string"},
+        "perguntas": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "pilar": {"type": "string"},
+                "pergunta": {"type": "string"},
+                "titulo_short": {"type": "string"},
+                "gancho": {"type": "string"},
+                "fala": {"type": "string"},
+                "imagem": {"type": "string"},
+                "afirmacoes": {"type": "array", "items": {
+                    "type": "object",
+                    "properties": {"texto": {"type": "string"}, "fonte": {"type": "string"}},
+                    "required": ["texto", "fonte"], "additionalProperties": False}},
+            },
+            "required": ["pilar", "pergunta", "titulo_short", "gancho", "fala", "imagem", "afirmacoes"],
+            "additionalProperties": False}},
+        "cortes": {"type": "array", "items": {"type": "integer"}},
+        "recomendacoes_usadas": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["titulo", "objetivo", "descricao", "perguntas", "cortes", "recomendacoes_usadas"],
+    "additionalProperties": False,
+}
+
+CHECAGEM = {
+    "type": "object",
+    "properties": {
+        "itens": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"indice": {"type": "integer"},
+                           "status": {"type": "string", "enum": ["confirmado", "duvidoso", "errado"]},
+                           "nota": {"type": "string"},
+                           "links": {"type": "array", "items": {"type": "string"}}},
+            "required": ["indice", "status", "nota", "links"], "additionalProperties": False}},
+    },
+    "required": ["itens"],
+    "additionalProperties": False,
+}
+
+# Limites do Short: a checagem do pacote aceita de 25 a 45 s e a voz fala cerca de 0,08 s por caractere.
+FALA = (380, 500)          # meta pedida ao modelo, em caracteres
+FALA_CORTE = (300, 520)    # limite duro para as perguntas que viram Shorts
+GANCHO_PALAVRAS = 12
+PERGUNTAS = (6, 8)
+ABERTURAS_PROIBIDAS = ("você sabia", "voce sabia", "neste vídeo", "nesse vídeo", "olá", "oi pessoal", "fala galera",
+                       "hoje vamos", "hoje eu vou")
+PARECIDA = .6              # parte das palavras em comum a partir da qual duas perguntas contam como repetidas
+VAZIAS = set("""a o as os um uma uns umas de da do das dos e em no na nos nas que por porque se para pra com como
+quanto quanta quantos quantas qual quais quando onde o que e se voce voces a gente gente nos isso isto esse essa
+aconteceria acontece acontecer seria sera fosse ser e e mesmo realmente verdade de verdade ao aos sua seu""".split())
+
 RULES = {
     "ritmos": """Formato: brincadeira musical para crianças pequenas, episódio de 8 a 10 minutos.
 Proponha o tema da semana: um título curto (até 60 caracteres), o objetivo pedagógico (até 120 caracteres),
@@ -62,6 +120,50 @@ e falas de cada rodada são gerados pelo estúdio.""",
     "narrado": """Formato: episódio narrado. Escreva de 6 a 14 blocos; cada bloco tem um título (até 90 caracteres)
 e a fala completa (até 2500 caracteres). Em "cortes", indique dois índices distintos (começando em 0) de blocos
 que funcionem sozinhos como Shorts de 25 a 45 segundos. Em "referencia", resuma as fontes ou ideias usadas.""",
+    "curiosidades": f"""Formato: canal de explicações curtas para adolescentes e adultos. Cada pergunta vira um Short de
+30 a 40 segundos e o episódio da semana junta todas as perguntas em sequência.
+
+Em "mix_da_semana" vêm os pilares, o tema de cada um e quantas perguntas escrever por pilar (no total, de
+{PERGUNTAS[0]} a {PERGUNTAS[1]}). Escolha perguntas concretas e visuais, que alguém digitaria na busca ou mandaria
+para um amigo: "E se a Lua sumisse?", "Por que a gente boceja?", "Como o ChatGPT escolhe a próxima palavra?".
+Nada de pergunta vaga ("Os mistérios do universo") nem de assunto já usado (lista em "perguntas_ja_usadas").
+Varie o tipo: misture "por que", "e se", "quanto", "como" e "o que muda".
+
+Pilar de notícias: use somente fatos de "noticias_recentes", que foram pesquisadas na web nesta semana, e cite a
+fonte e a data de lá. Explique o contexto em termos simples ("o que aconteceu, por que importa, o que vem
+depois"), sem opinião, sem tomar partido e sem prever resultado. Evite notícias centradas em mortes, violência ou
+eleições. Se "noticias_recentes" estiver vazio, escreva as perguntas desse pilar sobre ciência ou tecnologia.
+Pilar de tecnologia e IA: explique como funciona e o que é exagero; nada de recomendar produto, ação ou investimento.
+
+Para cada pergunta:
+- "pilar": o nome do pilar, igual ao de "mix_da_semana".
+- "pergunta": a pergunta em si, até 90 caracteres.
+- "titulo_short": título do Short no YouTube, até 90 caracteres, com a curiosidade em primeiro plano. Sem caixa alta
+  gritada, sem emoji e sem prometer o que a fala não entrega.
+- "gancho": a primeira frase da fala, até {GANCHO_PALAVRAS} palavras. Precisa prender em 2 segundos: a pergunta dita de
+  um jeito provocador ou o fato mais surpreendente da resposta. Proibido começar com "Você sabia", "Neste vídeo",
+  "Olá" ou "Hoje vamos".
+- "fala": o texto completo narrado, de {FALA[0]} a {FALA[1]} caracteres, começando exatamente pelo gancho. Depois do
+  gancho, responda em dois ou três passos com uma imagem concreta e uma comparação com algo do dia a dia
+  ("é como encher um estádio de futebol com..."). Termine com uma virada: um detalhe extra que surpreende, seguido de
+  uma pergunta curta para o público responder nos comentários. Tom de conversa, frases curtas, segunda pessoa.
+  A fala é lida por voz sintética: escreva unidades por extenso ("quilômetros", não "km"), evite siglas, símbolos,
+  parênteses e listas, e escreva números grandes de forma falada ("cerca de trezentos mil quilômetros").
+- "imagem": a cena que aparece na tela durante a fala, até 300 caracteres, concreta o bastante para gerar ou buscar
+  uma imagem (o que aparece, de que ângulo, em que luz). Sem texto escrito na imagem e sem rosto de pessoa real.
+- "afirmacoes": cada fato, número ou explicação da fala, com a fonte de onde ele vem (instituição e página ou
+  publicação: NASA, ESA, INPE, Fiocruz, um artigo, um livro-texto ou o veículo da notícia com a data). Só use fatos que
+  você sabe de onde vêm; se não tiver certeza de um número, não use o número. Em cenários "e se", deixe claro na fala
+  o que é estimativa.
+
+Regras do canal: o canal não é para crianças. Sobre o corpo humano, explique como funciona, nunca dê conselho médico,
+diagnóstico ou dieta. Nada de conselho financeiro ou jurídico. Pessoas reais só aparecem como parte factual de uma
+notícia, sem juízo sobre elas. Nada de marcas ou personagens de terceiros como tema principal. Não peça para curtir
+ou se inscrever.
+
+Escreva também: "titulo" do episódio semanal (até 70 caracteres), "objetivo" (uma frase sobre o fio da semana),
+"descricao" do episódio para o YouTube (até 600 caracteres, sem hashtags, sem lista de links) e, em "cortes", os
+índices (começando em 0) das duas perguntas com o gancho mais forte, que serão publicadas como Shorts.""",
 }
 
 
@@ -97,24 +199,48 @@ def client():
 
 
 def ask(fmt, spec, ctx):
-    anthropic, api = client()
     profile = {k: v for k, v in spec["profile"].items() if k != "catalog"}
     data = {"perfil": profile, "semana": spec["week"], "pautas_anteriores": [p["theme"] for p in spec["previous"]][-12:]}
     if spec.get("pedidos"):
         data["pedidos_do_dono"] = spec["pedidos"]
+    if fmt == "curiosidades":
+        data["mix_da_semana"] = [{k: t[k] for k in ("pilar", "tema", "abrange", "perguntas")} for t in spec.get("mix", [])]
+        data["perguntas_ja_usadas"] = used_questions(spec)[-80:]
+        if any(t.get("atual") for t in spec.get("mix", [])):
+            data["noticias_recentes"] = spec.get("_noticias", "")
     if fmt == "narrado":
         used = {p["theme"] for p in spec["previous"]}
         data["ideias_do_catalogo"] = [{"titulo": e["title"], "objetivo": e["goal"], "referencia": e["reference"]}
                                       for e in spec["profile"].get("catalog", []) if e["title"] not in used][:5]
     text = (RULES[fmt] + "\n\nDados do canal:\n" + json.dumps(data, ensure_ascii=False) +
             "\n\nContexto da empresa:\n" + (contexto.prompt_text(ctx) or "Ainda não há relatórios."))
+    messages = [{"role": "user", "content": text}]
+    answer = call(messages, SCHEMAS[fmt])
+    if fmt != "curiosidades":
+        return answer
+    # revisão de qualidade: o que fugir das regras volta para o modelo uma vez, com a lista do que corrigir
+    problems = review(answer, spec)
+    if problems:
+        messages += [{"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)},
+                     {"role": "user", "content": "A revisão do estúdio encontrou estes problemas:\n- " + "\n- ".join(problems) +
+                      "\nDevolva a pauta inteira corrigida, no mesmo formato. Mantenha o que já estava bom."}]
+        answer = call(messages, SCHEMAS[fmt])
+    answer["_conversa"] = messages
+    answer["_semana"] = spec["week"]
+    return answer
+
+
+SCHEMAS = {"ritmos": RITMOS, "narrado": NARRADO, "curiosidades": CURIOSIDADES}
+
+
+def call(messages, schema, effort="high"):
+    anthropic, api = client()
     try:
         with api.beta.messages.stream(
             model=model(), max_tokens=32000, system=SYSTEM,
             betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            output_config={"effort": "high", "format": {"type": "json_schema",
-                                                        "schema": NARRADO if fmt == "narrado" else RITMOS}},
-            messages=[{"role": "user", "content": text}],
+            output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+            messages=messages,
         ) as stream:
             message = stream.get_final_message()
     except anthropic.AuthenticationError as exc:
@@ -126,6 +252,222 @@ def ask(fmt, spec, ctx):
     if message.stop_reason in ("refusal", "max_tokens"):
         raise Unavailable("O modelo não concluiu a pauta.")
     return json.loads(next(b.text for b in message.content if b.type == "text"))
+
+
+def used_questions(spec):
+    return [q for p in spec["previous"] for q in p.get("questions", [])]
+
+
+def plain(text):
+    text = unicodedata.normalize("NFKD", str(text).lower())
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", "".join(c for c in text if not unicodedata.combining(c))).split())
+
+
+def keywords(text):
+    return {w[:5] for w in plain(text).split() if w not in VAZIAS and len(w) > 1}
+
+
+def similar(a, b):
+    """Mesma pergunta com outras palavras: compara as raízes das palavras de conteúdo."""
+    x, y = keywords(a), keywords(b)
+    if not x or not y:
+        return plain(a) == plain(b)
+    return len(x & y) / len(x | y) >= PARECIDA
+
+
+def review(answer, spec):
+    """Confere as regras de qualidade do formato de curiosidades. Devolve a lista do que corrigir."""
+    problems = []
+    items = answer.get("perguntas") or []
+    if not PERGUNTAS[0] <= len(items) <= PERGUNTAS[1]:
+        problems.append(f"A pauta tem {len(items)} perguntas; escreva de {PERGUNTAS[0]} a {PERGUNTAS[1]}.")
+    cuts = answer.get("cortes") or []
+    if len(cuts) != 2 or len(set(cuts)) != 2 or any(type(i) is not int or not 0 <= i < len(items) for i in cuts):
+        problems.append("Em \"cortes\", indique dois índices distintos de perguntas existentes.")
+    for topic in spec.get("mix", []):
+        if not topic.get("atual") or spec.get("_noticias"):
+            if not any(plain(i.get("pilar", "")) == plain(topic["pilar"]) for i in items):
+                problems.append(f"Faltam perguntas do pilar \"{topic['pilar']}\" ({topic['perguntas']} pedidas).")
+    old = used_questions(spec)
+    for n, item in enumerate(items):
+        label = f"Pergunta {n} (\"{str(item.get('pergunta', ''))[:60]}\")"
+        fala, gancho = str(item.get("fala", "")).strip(), str(item.get("gancho", "")).strip()
+        words = len(gancho.split())
+        if words > GANCHO_PALAVRAS:
+            problems.append(f"{label}: o gancho tem {words} palavras; use até {GANCHO_PALAVRAS}.")
+        if plain(gancho) and not plain(fala).startswith(plain(gancho)):
+            problems.append(f"{label}: a fala precisa começar exatamente pelo gancho.")
+        if plain(fala).startswith(tuple(plain(a) for a in ABERTURAS_PROIBIDAS)):
+            problems.append(f"{label}: troque a abertura; \"Você sabia\", \"Neste vídeo\", \"Olá\" e \"Hoje vamos\" não prendem.")
+        if not FALA[0] - 40 <= len(fala) <= FALA[1] + 40:
+            problems.append(f"{label}: a fala tem {len(fala)} caracteres; escreva de {FALA[0]} a {FALA[1]} para o Short ficar entre 30 e 40 segundos.")
+        if re.search(r"\b(km|kg|cm|mm|m/s|km/h)\b|[%(){}\[\]#@]", fala, re.I):
+            problems.append(f"{label}: a voz sintética lê mal siglas, símbolos e parênteses; escreva por extenso.")
+        claims = item.get("afirmacoes") or []
+        if not claims or any(not str(c.get("fonte", "")).strip() for c in claims):
+            problems.append(f"{label}: liste cada fato da fala em \"afirmacoes\", cada um com a fonte.")
+        if any(similar(item.get("pergunta", ""), q) for q in old):
+            problems.append(f"{label}: já foi usada em outra semana; troque por uma pergunta nova.")
+        if any(similar(item.get("pergunta", ""), other.get("pergunta", "")) for other in items[:n]):
+            problems.append(f"{label}: repete outra pergunta desta pauta.")
+    return problems
+
+
+NEWS_RULES = """Você é o pesquisador de pauta do canal de explicações curtas. Busque na web as notícias globais
+dos últimos 7 dias (até a data em "semana") que renderiam um Short explicativo de 30 segundos para o público
+brasileiro: descobertas científicas, lançamentos e decisões sobre tecnologia e IA, espaço, clima e acontecimentos
+internacionais importantes. Evite notícias centradas em mortes, violência, eleições ou disputas partidárias.
+
+Liste de 4 a 6 notícias. Para cada uma: título curto, data, o que aconteceu em duas frases, por que importa em uma
+frase, e de um a dois links de veículos ou instituições confiáveis. Responda em texto simples, em português."""
+
+
+def research_news(spec):
+    """Pesquisa as notícias da semana para o pilar de notícias. Devolve texto ou "" se não der."""
+    if not any(t.get("atual") for t in spec.get("mix", [])):
+        return ""
+    anthropic, api = client()
+    messages = [{"role": "user", "content": NEWS_RULES + "\n\nsemana: " + spec["week"]}]
+    try:
+        message = searched(api, messages, 10, "medium")
+    except (anthropic.APIConnectionError, anthropic.AuthenticationError, anthropic.APIStatusError):
+        return ""
+    if message.stop_reason in ("refusal", "max_tokens", "pause_turn"):
+        return ""
+    return "".join(b.text for b in message.content if b.type == "text").strip()[:8000]
+
+
+def searched(api, messages, uses, effort):
+    """Chamada com busca na web, retomando as pausas do servidor."""
+    for _ in range(4):
+        with api.beta.messages.stream(
+            model=model(), max_tokens=32000,
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            output_config={"effort": effort},
+            tools=[{"type": "web_search_20260318", "name": "web_search", "max_uses": uses}],
+            messages=messages,
+        ) as stream:
+            message = stream.get_final_message()
+        if message.stop_reason != "pause_turn":
+            break
+        messages = messages + [{"role": "assistant", "content": message.content}]
+    return message
+
+
+CHECK_RULES = """Você é o checador de fatos do canal de curiosidades. Para cada pergunta, confira na web cada
+afirmação listada e qualquer outro número ou explicação científica da fala. Use fontes confiáveis (agências
+espaciais, universidades, institutos de pesquisa, enciclopédias e artigos revisados).
+
+Status por pergunta:
+- "confirmado": tudo o que a fala afirma se sustenta.
+- "duvidoso": algo é exagerado, impreciso, simplificado demais ou não foi possível confirmar.
+- "errado": pelo menos uma afirmação é falsa.
+Em "nota", diga em uma ou duas frases o que conferiu e, se não for "confirmado", o que está errado e qual é o dado
+correto. Em "links", ponha de um a três endereços que você consultou. "indice" é o da lista abaixo.
+
+Responda somente com um objeto JSON, sem texto antes ou depois:
+{"itens": [{"indice": 0, "status": "confirmado", "nota": "...", "links": ["https://..."]}]}"""
+
+
+def check(answer):
+    """Checador de fatos com busca na web. Devolve {"itens": [...]} ou levanta Unavailable."""
+    anthropic, api = client()
+    data = [{"indice": n, "pergunta": q["pergunta"], "fala": q["fala"], "afirmacoes": q["afirmacoes"]}
+            for n, q in enumerate(answer["perguntas"])]
+    messages = [{"role": "user", "content": CHECK_RULES + "\n\nData de publicação: " + str(answer.get("_semana", "")) +
+                 "\n\nPerguntas:\n" + json.dumps(data, ensure_ascii=False)}]
+    try:
+        message = searched(api, messages, 4 * len(data), "medium")
+    except anthropic.APIConnectionError as exc:
+        raise Unavailable("Sem conexão com a API da Anthropic.") from exc
+    except (anthropic.AuthenticationError, anthropic.APIStatusError) as exc:
+        raise Unavailable("A API recusou a checagem de fatos.") from exc
+    if message.stop_reason in ("refusal", "max_tokens", "pause_turn"):
+        raise Unavailable("O checador não concluiu a checagem.")
+    body = "".join(b.text for b in message.content if b.type == "text")
+    found = re.search(r"\{.*\}", body, re.S)
+    try:
+        result = json.loads(found.group(0)) if found else None
+    except ValueError:
+        result = None
+    if not isinstance(result, dict) or not isinstance(result.get("itens"), list):
+        raise Unavailable("O checador devolveu um formato inesperado.")
+    items = {}
+    for item in result["itens"]:
+        if isinstance(item, dict) and type(item.get("indice")) is int and 0 <= item["indice"] < len(data) \
+                and item.get("status") in ("confirmado", "duvidoso", "errado"):
+            links = [l for l in item.get("links") or [] if isinstance(l, str) and l.startswith("http")][:3]
+            items[item["indice"]] = {"indice": item["indice"], "pergunta": data[item["indice"]]["pergunta"],
+                                     "status": item["status"], "nota": fit(item.get("nota") or "Sem nota.", 500, "nota"),
+                                     "links": links}
+    missing = [n for n in range(len(data)) if n not in items]
+    for n in missing:
+        items[n] = {"indice": n, "pergunta": data[n]["pergunta"], "status": "duvidoso",
+                    "nota": "O checador não avaliou esta pergunta.", "links": []}
+    return {"itens": [items[n] for n in range(len(data))]}
+
+
+def fix_facts(answer, spec, result):
+    """Uma rodada de correção: o roteirista reescreve as perguntas que o checador marcou como erradas."""
+    wrong = [i for i in result["itens"] if i["status"] == "errado"]
+    if not wrong:
+        return answer
+    messages = answer.get("_conversa") or []
+    notes = "\n".join(f"- Pergunta {i['indice']}: {i['nota']}" for i in wrong)
+    messages = messages + [{"role": "assistant", "content": json.dumps({k: v for k, v in answer.items() if not k.startswith("_")}, ensure_ascii=False)},
+                           {"role": "user", "content": "O checador de fatos encontrou erros:\n" + notes +
+                            "\nCorrija essas falas com o dado certo ou troque a pergunta. Devolva a pauta inteira, no mesmo formato."}]
+    fixed = call(messages, CURIOSIDADES)
+    try:
+        from_curiosidades(spec, fixed)
+    except (ValueError, KeyError, TypeError, studio.Problem):
+        return answer
+    fixed["_conversa"] = messages
+    fixed["_semana"] = spec["week"]
+    return fixed
+
+
+def from_curiosidades(spec, answer):
+    items = answer["perguntas"]
+    cuts = answer["cortes"]
+    if not 4 <= len(items) <= 10 or len(cuts) != 2 or cuts[0] == cuts[1] or any(type(i) is not int or not 0 <= i < len(items) for i in cuts):
+        raise ValueError("A pauta de curiosidades veio com perguntas ou cortes inválidos.")
+    for i in cuts:
+        size = len(items[i]["fala"].strip())
+        if not FALA_CORTE[0] <= size <= FALA_CORTE[1]:
+            raise ValueError(f"A fala da pergunta {i} tem {size} caracteres e não cabe num Short de 25 a 45 segundos.")
+    blocks = []
+    for q in items:
+        claims = [{"text": fit(c["texto"], 300, "afirmação"), "source": fit(c["fonte"], 300, "fonte")}
+                  for c in q["afirmacoes"] if str(c.get("texto", "")).strip() and str(c.get("fonte", "")).strip()][:8]
+        blocks.append({"pillar": fit(q.get("pilar") or "Geral", 40, "pilar"), "heading": fit(q["pergunta"], 90, "pergunta"), "speech": fit(q["fala"], 900, "fala"),
+                       "hook": fit(q["gancho"], 120, "gancho"), "image": fit(q["imagem"], 300, "imagem"),
+                       "short_title": fit(q["titulo_short"], 90, "título do Short"), "claims": claims, "pause": 1.0})
+    source = {"title": fit(answer["titulo"], 100, "título"), "goal": fit(answer["objetivo"], 280, "objetivo"),
+              "description": fit(answer["descricao"], 900, "descrição"), "mix_topics": spec.get("mix_topics", []),
+              "reference": fit("; ".join(dict.fromkeys(c["source"] for b in blocks for c in b["claims"])) or "Sem fontes.", 900, "referência"),
+              "cuts": cuts, "blocks": blocks}
+    return episode.plan(spec["profile"], [], spec["week"], idea=source)
+
+
+def checked(spec, answer):
+    """Checa os fatos (se ativado), corrige uma vez o que estiver errado e monta a pauta."""
+    if os.environ.get("CORTE_CHECAGEM", "1") == "0":
+        return from_curiosidades(spec, answer), {"modelo": "desativada", "itens": [], "aviso": "Checagem de fatos desativada."}
+    record = {"modelo": model(), "itens": [], "aviso": ""}
+    try:
+        result = check(answer)
+        if any(i["status"] == "errado" for i in result["itens"]):
+            fixed = fix_facts(answer, spec, result)
+            if fixed is not answer:
+                answer.clear()
+                answer.update(fixed)
+                result = check(answer)
+                record["corrigida"] = True
+        record["itens"] = result["itens"]
+    except Unavailable as exc:
+        record["aviso"] = "Fatos não checados: " + str(exc)
+    return from_curiosidades(spec, answer), record
 
 
 def from_ritmos(spec, answer):
@@ -165,6 +507,23 @@ def plan(spec):
     ctx = contexto.latest()
     fmt = spec["profile"].get("format", "ritmos")
     record = {"modelo": model(), "fontes": contexto.sources(ctx), "aplicadas": [], "aviso": ""}
+    if fmt == "curiosidades":
+        # sem molde local: curiosidade sem fato checado não vai ao ar. A falha vira nova tentativa do pacote.
+        try:
+            spec = {**spec, "_noticias": research_news(spec)}
+            answer = ask(fmt, spec, ctx)
+            result, record["checagem"] = checked(spec, answer)
+        except Unavailable as exc:
+            raise RuntimeError("Roteirista de curiosidades: " + str(exc)) from exc
+        if any(t.get("atual") for t in spec.get("mix", [])) and not spec["_noticias"]:
+            record["aviso"] = "Sem notícias da semana: a pesquisa na web não respondeu, o pilar de notícias virou ciência ou tecnologia."
+        pending = review(answer, spec)
+        if pending:
+            record["qualidade"] = [fit(p, 300, "pendência") for p in pending][:10]
+        record["aplicadas"] = [fit(r, 300, "recomendação") for r in answer["recomendacoes_usadas"]
+                              if isinstance(r, str) and r.strip()][:8]
+        result["contexto"] = record
+        return result
     try:
         answer = ask(fmt, spec, ctx)
         result = from_narrado(spec, answer) if fmt == "narrado" else from_ritmos(spec, answer)

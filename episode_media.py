@@ -414,7 +414,51 @@ def typeface(px):
     return ImageFont.truetype(path, px) if path else ImageFont.load_default(size=px)
 
 
+PILLAR_COLORS = {"Ciência":("#0f2747","#ffd166"),"Tecnologia e IA":("#1d1440","#7ae7c7"),
+                 "Notícias globais":("#3a1220","#ffb38a")}
+
+
+def art_explainer(size, block):
+    """Tela da pergunta no canal de explicações: pilar no topo e a pergunta grande no centro."""
+    w,h=size
+    bg,accent=PILLAR_COLORS.get(block.get("pillar"),("#16323a","#f2d59a"))
+    canvas=Image.new("RGB",size,bg)
+    draw=ImageDraw.Draw(canvas)
+    big=typeface(int(min(size)*.9))
+    draw.text((w*.78,h*.62),"?",font=big,anchor="mm",fill=tuple(int(bg[i:i+2],16)+18 for i in (1,3,5)))
+    tag=str(block.get("pillar") or "")
+    if tag:
+        small=typeface(int(min(size)*.045))
+        tw=draw.textlength(tag.upper(),font=small)
+        draw.rounded_rectangle((w*.08-14,h*.1-30,w*.08+tw+14,h*.1+30),18,fill=accent)
+        draw.text((w*.08,h*.1),tag.upper(),font=small,anchor="lm",fill=bg)
+    px=int(min(size)*(.085 if w<h else .075))
+    width=w*.84
+    while True:
+        font=typeface(px)
+        lines,line=[],""
+        for word in block["game"].split():
+            test=(line+" "+word).strip()
+            if draw.textlength(test,font=font)<=width or not line:
+                line=test
+            else:
+                lines.append(line)
+                line=word
+        lines.append(line)
+        if len(lines)<=5 or px<=28:
+            break
+        px-=4
+    step=px*1.25
+    top=h*.46-step*(len(lines)-1)/2
+    for i,text in enumerate(lines):
+        draw.text((w*.08,top+i*step),text,font=font,anchor="lm",fill="#fffaf0")
+    draw.rectangle((w*.08,top+len(lines)*step,w*.08+w*.18,top+len(lines)*step+10),fill=accent)
+    return canvas
+
+
 def art(size, block, cue, cover=False):
+    if block.get("pillar") is not None and not cover:
+        return art_explainer(size, block)
     w,h=size
     canvas=Image.new("RGB",size,("#172e36","#1f3c47")[cue.get("bar",0)])
     draw=ImageDraw.Draw(canvas)

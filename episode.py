@@ -30,13 +30,55 @@ CLOSINGS = ["Isso!", "Muito bem!", "Que som bonito!", "Arrasou!"]
 OPENING = "Olá! Hoje a música é "
 REFRAIN = ["Vem dançar com a gente!", "Todo mundo no ritmo!", "Que música bonita!"]
 
+# Canal de explicações curtas: uma pergunta por Short e um episódio semanal que junta as perguntas da semana.
+# Três pilares por semana: ciência, tecnologia e IA, e notícias globais explicadas.
+CURIOSIDADES = {"name": "Explica Rápido", "niche": "Ciência, tecnologia e IA, e notícias do mundo explicadas",
+                "audience": "Adolescentes e adultos curiosos", "language": "pt-BR", "voice": "pt_BR-cadu-medium",
+                "kids": False, "identity": "Uma pergunta concreta por vídeo, resposta visual e fato checado",
+                "cadence": "semanal", "timezone": "America/Sao_Paulo", "format": "curiosidades"}
+# pilar, perguntas por semana, temas em rodízio (nome, o que abrange), precisa de notícias recentes
+PILLARS = [
+    ("Ciência", 3, [
+        ("Espaço", "planetas, estrelas, Lua, astronautas e o que aconteceria no espaço"),
+        ("Corpo humano", "sentidos, sono, reflexos, órgãos e comportamentos do corpo, sem conselho médico"),
+        ("E se…", "cenários hipotéticos com resposta baseada em física, química ou biologia"),
+        ("Planeta Terra", "clima, oceanos, vulcões, terremotos e fenômenos naturais"),
+        ("Física do dia a dia", "por que objetos e fenômenos comuns funcionam como funcionam"),
+        ("Animais", "habilidades, recordes e comportamentos estranhos de animais reais"),
+    ], False),
+    ("Tecnologia e IA", 2, [
+        ("Inteligência artificial", "como a IA funciona, o que ela consegue e não consegue fazer, mitos comuns"),
+        ("Como funciona", "aparelhos e serviços do dia a dia: celular, internet, GPS, baterias, chips"),
+        ("Futuro próximo", "tecnologias em teste ou chegando: robôs, energia, foguetes, carros autônomos"),
+    ], False),
+    ("Notícias globais", 2, [
+        ("Notícia da semana explicada", "um fato importante dos últimos 7 dias no mundo, com contexto e sem opinião"),
+        ("Ciência e tecnologia na notícia", "uma descoberta, lançamento ou decisão recente explicada em termos simples"),
+    ], True),
+]
+CATEGORIES = [t for _, _, topics, _ in PILLARS for t in topics]
 
 def digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
+def mix(previous):
+    """Temas da semana: em cada pilar, o tema menos usado, sem repetir o da semana anterior."""
+    used=[t for item in previous for t in (item.get("mix_topics") or [])]
+    last=set((previous[-1].get("mix_topics") or []) if previous else [])
+    result=[]
+    for pillar,count,topics,fresh in PILLARS:
+        choices=[t for t in topics if t[0] not in last] or topics
+        name,scope=min(choices,key=lambda t:(used.count(t[0]),topics.index(t)))
+        result.append({"pilar":pillar,"tema":name,"abrange":scope,"perguntas":count,"atual":fresh})
+    return result
+
+
 def choose(profile,previous):
     used = [item["theme"] for item in previous]
+    if profile.get("format")=="curiosidades":
+        topics=mix(previous)
+        return {"title":"Explicações da semana","goal":"Perguntas sobre "+", ".join(t["tema"] for t in topics),"mix":topics}
     if profile.get("format")=="narrado":
         source=next((e for e in profile.get("catalog",[]) if e["title"] not in used),None)
         if source is None:
@@ -49,20 +91,36 @@ def choose(profile,previous):
 def brief(profile,previous,week):
     theme=choose(profile,previous)
     title,goal=(theme["title"],theme["goal"]) if isinstance(theme,dict) else theme[:2]
-    return {"theme":title,"title":title,"novelty":goal,"week":week,"profile":profile,
-            "previous":[{"theme":p["theme"]} for p in previous]}
+    result={"theme":title,"title":title,"novelty":goal,"week":week,"profile":profile,
+            "previous":[{"theme":p["theme"],**({"mix_topics":p["mix_topics"]} if p.get("mix_topics") else {}),
+                         **({"questions":questions(p)} if questions(p) else {})} for p in previous]}
+    if isinstance(theme,dict) and theme.get("mix"):
+        result.update(mix=theme["mix"],mix_topics=[t["tema"] for t in theme["mix"]])
+    return result
+
+
+def questions(spec):
+    """Perguntas já usadas num pacote pronto (para o roteirista não repetir)."""
+    return [b["game"] for b in spec.get("blocks",[]) if b.get("type")=="narrado"]
 
 
 def plan(profile, previous, week, idea=None):
     """idea=(título, objetivo, [três jogos]) substitui o tema do catálogo fixo no formato de ritmos."""
+    if profile.get("format")=="curiosidades" and idea is None:
+        raise ValueError("O canal de curiosidades precisa do roteirista com Claude: configure a chave da Anthropic.")
     theme=idea or choose(profile,previous)
-    if profile.get("format")=="narrado":
+    if profile.get("format") in ("narrado","curiosidades"):
         source=theme
-        blocks=[{"type":"narrado","game":b["heading"],"speech":b["speech"],"pause":1.5,
-                 "round":i+1} for i,b in enumerate(source["blocks"])]
-        return {"theme":source["title"],"title":source["title"],"goal":source["goal"],"blocks":blocks,
+        extras=("hook","image","claims","short_title")
+        blocks=[{"type":"narrado","game":b["heading"],"speech":b["speech"],"pause":b.get("pause",1.5),
+                 "round":i+1,**{k:b[k] for k in extras if k in b}} for i,b in enumerate(source["blocks"])]
+        result={"theme":source["title"],"title":source["title"],"goal":source["goal"],"blocks":blocks,
                 "cuts":source["cuts"],"novelty":source["goal"],"reference":source["reference"],
                 "profile":{k:v for k,v in profile.items() if k!="catalog"},"week":week}
+        for key in ("mix_topics","description"):
+            if source.get(key):
+                result[key]=source[key]
+        return result
     title, goal, games = theme
     rng = random.Random(digest([week, profile["name"], title]))
     blocks = []

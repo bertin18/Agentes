@@ -115,8 +115,26 @@ Para ativar:
 
 Sem pacote ou sem chave, a pauta sai do molde local e o painel mostra o aviso. Para trocar o modelo, defina a variável `CORTE_ROTEIRISTA_MODELO` (por exemplo `claude-sonnet-5-5`). Custo estimado com o Opus 5.5: cerca de US$ 0,30 por pauta semanal.
 
+## Canal de explicações curtas (ciência, tecnologia e IA, notícias)
+
+Em **Pacotes semanais > Configurações**, escolha o formato **Explicações curtas** num perfil novo ou no atual. O pacote da semana tem de 6 a 8 perguntas, cada uma um Short de 30 a 40 segundos, e um episódio que junta todas. Os temas giram por pilar: 3 perguntas de ciência, 2 de tecnologia e IA e 2 de notícias globais da semana.
+
+Como os agentes trabalham nesse formato:
+
+1. **Pesquisa de notícias**: o roteirista busca na web as notícias dos últimos 7 dias antes de escrever. As perguntas de notícia só usam o que essa pesquisa trouxe.
+2. **Roteiro**: o Claude escreve pergunta, gancho de até 12 palavras, fala de 380 a 500 caracteres, título do Short, a cena que aparece na tela e a fonte de cada fato. Ele recebe as perguntas das semanas anteriores para não repetir.
+3. **Revisão de qualidade**: o estúdio confere gancho, tamanho da fala, aberturas proibidas ("Você sabia", "Neste vídeo"), siglas que a voz lê mal, fontes e perguntas repetidas. O que falhar volta uma vez para o roteirista.
+4. **Checagem de fatos**: uma segunda chamada ao Claude, com busca na web, marca cada pergunta como confirmada, duvidosa ou errada. O que vier errado é reescrito uma vez e checado de novo. Veja o resultado em **Checagem de fatos** no pacote e, por pergunta, em **Roteiro por rodada**.
+5. **Título e descrição**: cada Short sai com o próprio título e as fontes na descrição.
+
+Esse formato não tem molde local: sem a chave da Anthropic, o pacote fica em erro com nova tentativa em vez de publicar um roteiro sem fato checado. Custo estimado com o Opus 5.5: de US$ 0,60 a US$ 1,50 por pacote, conforme quantas buscas e correções forem necessárias. `CORTE_CHECAGEM=0` desliga a checagem de fatos.
+
+Ainda não existe imagem por cena: a tela mostra o pilar e a pergunta. A descrição da cena (`image`) já sai em cada pergunta para quando houver um serviço de imagens.
+
+Os agentes do Paperclip criados antes desta versão continuam com as instruções antigas. Para usar as novas (analista comparando ganchos e pilares, pesquisa com ranking por pilar), apague a equipe no Paperclip e rode `py -3 equipe_paperclip.py criar` de novo, ou copie o texto novo de `equipe_paperclip.py` para o AGENTS.md de cada agente.
+
 ## Skills dos agentes
 
-A pasta `skills` guarda as instruções que os agentes leem em cada tarefa. O roteirista recebe `planejar-episodio`, `conformidade-infantil` e `youtube`. O produtor recebe `produzir-audio-cenas`, `extrair-cortes`, `ffmpeg` e `whisper`. A equipe de métricas e de nichos consulta `youtube` e `conformidade-infantil`. Para criar ou ajustar uma skill, use `skills/skill-creator`.
+A pasta `skills` guarda as instruções que os agentes leem em cada tarefa. O roteirista recebe `planejar-episodio`, `conformidade-infantil` e `youtube` no canal infantil, e `roteiro-curiosidades` e `youtube` no canal de explicações. O produtor recebe `produzir-audio-cenas`, `extrair-cortes`, `ffmpeg` e `whisper`. A equipe de métricas e de nichos consulta `youtube` e `conformidade-infantil`. Para criar ou ajustar uma skill, use `skills/skill-creator`.
 
 As skills `ffmpeg`, `whisper`, `youtube` e `skill-creator` vêm de outros autores. Elas foram revisadas e fixadas por commit, e a origem, a licença e as alterações estão em `skills/TERCEIROS.md`. Antes de atualizar uma delas, baixe o commit novo, revise o código de novo e registre a revisão nesse arquivo.

@@ -89,6 +89,30 @@ class WeeklyTest(unittest.TestCase):
         with self.assertRaisesRegex(server.Problem,"referência"):
             weekly.create_due(channel,self.now+timedelta(days=8))
 
+    def test_explainer_profile_needs_writer_and_titles_each_short(self):
+        channel=weekly.profile_action({"active":True,"format":"curiosidades"})["id"]
+        with server.database() as db:
+            profile=json.loads(db.execute("SELECT profile FROM channels WHERE id=?",(channel,)).fetchone()[0])
+        self.assertEqual(profile["format"],"curiosidades")
+        self.assertFalse(profile["kids"])
+        ident=weekly.create_due(channel,self.now)
+        self.assertEqual(len(weekly.detail(ident)["spec"]["mix"]),3)
+        weekly.work(ident,"roteirista")
+        detail=weekly.detail(ident)
+        self.assertEqual(detail["phase"],"failed_writing")
+        self.assertIn("Roteirista de curiosidades",detail["error"])
+        block=lambda q,src:{"type":"narrado","game":q,"short_title":q+" explicado","speech":"x","claims":[{"text":"t","source":src}]}
+        spec={"title":"Semana","goal":"Fio","description":"Descrição da semana.","profile":profile,
+              "blocks":[block("Por que bocejamos?","Fiocruz"),block("E se a Lua sumisse?","NASA")]}
+        title,desc=weekly.piece_text(spec,"corte1",[1])
+        self.assertEqual(title,"E se a Lua sumisse? explicado")
+        self.assertIn("Fontes: NASA",desc)
+        self.assertIn("#shorts",desc)
+        title,desc=weekly.piece_text(spec,"episodio",[0,1])
+        self.assertEqual(title,"Semana")
+        self.assertIn("2. E se a Lua sumisse?",desc)
+        self.assertIn("Fiocruz; NASA",desc)
+
     def test_revision_retains_unaffected_cut_and_rejects_stale_review(self):
         self.prepare()
         self.decision("corte2",hold=True)

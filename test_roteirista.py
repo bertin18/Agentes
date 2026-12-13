@@ -115,5 +115,111 @@ class RoteiristaTest(unittest.TestCase):
         self.assertEqual(result["contexto"]["modelo"], "molde local")
 
 
+TOPICS = ["a Lua sumisse", "a gente boceja", "pesa uma nuvem", "o celular sabe onde você está",
+          "a IA escolhe a próxima palavra", "o foguete volta inteiro", "o oceano é salgado"]
+
+
+def question(n, **extra):
+    hook = f"Pergunta número {n} vai te surpreender agora."
+    fala = hook + " " + ("Explicação curta com comparação do dia a dia e uma virada no fim. " * 6)[:400] + " E você, sabia disso?"
+    item = {"pilar": ["Ciência", "Tecnologia e IA", "Notícias globais"][n % 3], "pergunta": f"O que explica quando {TOPICS[n]}?",
+            "titulo_short": f"O fenômeno {n} explicado", "gancho": hook, "fala": fala, "imagem": "Céu noturno visto de perto.",
+            "afirmacoes": [{"texto": "Fato principal.", "fonte": "NASA, página de ciência"}]}
+    item.update(extra)
+    return item
+
+
+CURIOSO = {"titulo": "Explicações da semana", "objetivo": "Três pilares em perguntas curtas", "descricao": "Sete perguntas.",
+           "perguntas": [question(n) for n in range(7)], "cortes": [0, 3], "recomendacoes_usadas": []}
+
+
+class Queue:
+    """Respostas em ordem: dicionários viram JSON; textos vão como estão (busca na web)."""
+    def __init__(self, answers):
+        self.answers, self.calls = list(answers), []
+
+    def stream(self, **kwargs):
+        self.calls.append(kwargs)
+        answer = self.answers.pop(0)
+        text = answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
+        return FakeStream.__new__(FakeStream).__init__(None, [], **{}) or self.wrap(text)
+
+    def wrap(self, text):
+        stream = FakeStream.__new__(FakeStream)
+        stream.message = types.SimpleNamespace(stop_reason="end_turn", content=[types.SimpleNamespace(type="text", text=text)])
+        return stream
+
+
+class CuriosidadesTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        override = patch.object(server, "DATA", Path(tmp.name))
+        override.start()
+        self.addCleanup(override.stop)
+        server.setup()
+
+    def run_plan(self, answers, previous=()):
+        queue = Queue(answers)
+        module = types.ModuleType("anthropic")
+        for name in ("AuthenticationError", "APIConnectionError", "APIStatusError"):
+            setattr(module, name, type(name, (Exception,), {}))
+        module.Anthropic = lambda **kw: types.SimpleNamespace(beta=types.SimpleNamespace(messages=queue))
+        brief = episode.brief(dict(episode.CURIOSIDADES), list(previous), "2030-05-04")
+        with patch.dict(sys.modules, {"anthropic": module}), patch.dict(roteirista_ia.os.environ, {"ANTHROPIC_API_KEY": "x"}):
+            return roteirista_ia.plan(brief), queue
+
+    def test_brief_rotates_topics_in_three_pillars(self):
+        first = episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")
+        self.assertEqual([t["pilar"] for t in first["mix"]], ["Ciência", "Tecnologia e IA", "Notícias globais"])
+        second = episode.brief(dict(episode.CURIOSIDADES), [{"theme": "x", "mix_topics": first["mix_topics"]}], "2030-05-11")
+        self.assertFalse(set(first["mix_topics"]) & set(second["mix_topics"]))
+
+    def test_plan_with_news_check_and_shorts(self):
+        check = {"itens": [{"indice": n, "status": "confirmado", "nota": "ok", "links": ["https://nasa.gov"]} for n in range(7)]}
+        result, queue = self.run_plan(["1. Notícia real da semana (NASA, 2030-05-01)", CURIOSO, check])
+        self.assertEqual(len(queue.calls), 3)
+        self.assertIn("web_search", json.dumps(queue.calls[0]["tools"]))
+        self.assertIn("Notícia real da semana", queue.calls[1]["messages"][0]["content"])
+        self.assertEqual(result["cuts"], [0, 3])
+        self.assertEqual(len(result["blocks"]), 7)
+        self.assertEqual(result["blocks"][0]["type"], "narrado")
+        self.assertEqual(result["blocks"][0]["claims"][0]["source"], "NASA, página de ciência")
+        self.assertEqual(len(result["mix_topics"]), 3)
+        self.assertEqual(result["contexto"]["checagem"]["itens"][0]["status"], "confirmado")
+        self.assertNotIn("qualidade", result["contexto"])
+
+    def test_quality_review_asks_for_one_fix(self):
+        bad = {**CURIOSO, "perguntas": [question(0, gancho="Você sabia que isto tem muitas palavras demais para um gancho bom?")] + CURIOSO["perguntas"][1:]}
+        check = {"itens": []}
+        result, queue = self.run_plan(["", bad, CURIOSO, check])
+        self.assertEqual(len(queue.calls), 4)
+        fix = queue.calls[2]["messages"][-1]["content"]
+        self.assertIn("gancho", fix)
+        self.assertEqual(result["blocks"][0]["hook"], CURIOSO["perguntas"][0]["gancho"])
+        self.assertIn("Sem notícias", result["contexto"]["aviso"])
+        self.assertEqual(result["contexto"]["checagem"]["itens"][0]["status"], "duvidoso")
+
+    def test_wrong_fact_is_rewritten_and_checked_again(self):
+        wrong = {"itens": [{"indice": 2, "status": "errado", "nota": "O número certo é outro.", "links": []}]}
+        fixed = {**CURIOSO, "titulo": "Semana corrigida"}
+        ok = {"itens": [{"indice": n, "status": "confirmado", "nota": "ok", "links": []} for n in range(7)]}
+        result, queue = self.run_plan(["noticias", CURIOSO, wrong, fixed, ok])
+        self.assertIn("O número certo é outro.", queue.calls[3]["messages"][-1]["content"])
+        self.assertEqual(result["title"], "Semana corrigida")
+        self.assertTrue(result["contexto"]["checagem"]["corrigida"])
+
+    def test_repeated_question_is_flagged(self):
+        previous = [{"theme": "x", "mix_topics": [], "blocks": [{"type": "narrado", "game": CURIOSO["perguntas"][1]["pergunta"]}]}]
+        brief = episode.brief(dict(episode.CURIOSIDADES), previous, "2030-05-04")
+        self.assertTrue(any("já foi usada" in p for p in roteirista_ia.review(CURIOSO, brief)))
+
+    def test_without_key_the_package_waits_instead_of_using_a_template(self):
+        brief = episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")
+        with patch.object(roteirista_ia, "client", side_effect=roteirista_ia.Unavailable("sem chave")):
+            with self.assertRaises(RuntimeError):
+                roteirista_ia.plan(brief)
+
+
 if __name__ == "__main__":
     unittest.main()

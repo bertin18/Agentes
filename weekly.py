@@ -61,12 +61,12 @@ def log(db, ident, body):
 
 
 def profile_action(data):
-    profile=dict(episode.CHANNEL)
-    for key,limit in (("name",90),("niche",100),("audience",90),("identity",120)):
-        profile[key]=studio.clean(data.get(key,profile[key]),limit,key)
     fmt=data.get("format","ritmos")
-    if fmt not in ("ritmos","narrado"):
+    if fmt not in ("ritmos","narrado","curiosidades"):
         raise studio.Problem("Formato editorial desconhecido.")
+    profile=dict(episode.CURIOSIDADES if fmt=="curiosidades" else episode.CHANNEL)
+    for key,limit in (("name",90),("niche",100),("audience",90),("identity",120)):
+        profile[key]=studio.clean(data.get(key) or profile[key],limit,key)
     if fmt=="narrado":
         catalog=data.get("catalog",[])
         if not isinstance(catalog,list) or len(catalog)>60:
@@ -198,7 +198,9 @@ def handoff(db, ident, sender, recipient, text,status="todo"):
     def name(role):
         return studio.get_agent(db,j[role+"_id"])["name"] if role in studio.ROLES else role
     owner=j[recipient+"_id"] if recipient in studio.ROLES else None
-    skills={"roteirista":["planejar-episodio","conformidade-infantil","youtube"],"produtor":["produzir-audio-cenas","extrair-cortes","ffmpeg","whisper"]}
+    curious=json.loads(p["spec"] or "{}").get("profile",{}).get("format")=="curiosidades"
+    skills={"roteirista":["roteiro-curiosidades","youtube"] if curious else ["planejar-episodio","conformidade-infantil","youtube"],
+            "produtor":["produzir-audio-cenas","extrair-cortes","ffmpeg","whisper"]}
     if recipient in skills:
         text+="\n"+", ".join("skills/"+s+"/SKILL.md" for s in skills[recipient])
     db.execute("UPDATE packages SET last_dispatch=? WHERE id=?",(int(time.time()),ident))
@@ -312,14 +314,41 @@ def context_note(spec):
         text+="\nRecomendações usadas:\n"+"\n".join("- "+r for r in ctx["aplicadas"])
     if ctx["aviso"]:
         text+="\n"+ctx["aviso"]
+    for item in (ctx.get("checagem") or {}).get("itens",[]):
+        if item["status"]!="confirmado":
+            text+=f"\nChecagem ({item['status']}): {item['pergunta']} · {item['nota']}"
+    if (ctx.get("checagem") or {}).get("aviso"):
+        text+="\n"+ctx["checagem"]["aviso"]
+    if ctx.get("qualidade"):
+        text+="\nPendências de qualidade:\n"+"\n".join("- "+q for q in ctx["qualidade"])
     return text
+
+
+def piece_text(spec,kind,indices):
+    """Título e descrição de cada peça para o YouTube."""
+    fmt=spec["profile"].get("format","ritmos")
+    if fmt=="curiosidades":
+        blocks=spec["blocks"] if kind=="episodio" else [spec["blocks"][i] for i in indices]
+        sources=list(dict.fromkeys(c["source"] for b in blocks for c in b.get("claims",[])))
+        if kind=="episodio":
+            title=spec["title"]
+            body=spec.get("description") or spec["goal"]
+            body+="\n\n"+"\n".join(f"{n+1}. {b['game']}" for n,b in enumerate(blocks))
+        else:
+            title=blocks[0].get("short_title") or blocks[0]["game"]
+            body=blocks[0]["game"]+" Responda nos comentários."
+        if sources:
+            body+="\n\nFontes: "+"; ".join(sources[:12])
+        return title[:100],(body+("\n\n#shorts" if kind!="episodio" else ""))[:4900]
+    title=spec["title"] if kind=="episodio" else spec["blocks"][indices[0]]["game"]
+    return title,spec["goal"]+("" if fmt=="narrado" else ". Brincadeira musical original em português.")
 
 
 def save_pieces(db,p,spec,manifest):
     plan,reason=agenda_plan(db,p["channel"])
     log(db,p["id"],"Agenda: "+reason)
     for kind,m in manifest["outputs"].items():
-        title=spec["title"] if kind=="episodio" else spec["blocks"][m["indices"][0]]["game"]
+        title,description=piece_text(spec,kind,m["indices"])
         origin={"start":m["start"],"seconds":m["seconds"],"indices":m["indices"],"version":p["version"]}
         old=db.execute("SELECT * FROM pieces WHERE package=? AND kind=?",(p["id"],kind)).fetchone()
         if old:
@@ -332,7 +361,7 @@ def save_pieces(db,p,spec,manifest):
         else:
             db.execute("""INSERT INTO pieces(package,kind,version,status,title,description,slot,media,hash,origin)
                 VALUES(?,?,?,'review',?,?,?,?,?,?)""",(p["id"],kind,p["version"],title,
-                spec["goal"]+("" if spec["profile"].get("format")=="narrado" else ". Brincadeira musical original em português."),weekly_slot(p["week"],kind,plan),
+                description,weekly_slot(p["week"],kind,plan),
                 m["file"],m["sha256"],dump(origin)))
 
 
