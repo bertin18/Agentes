@@ -83,6 +83,7 @@ function round(block, i) {
   const song=block.song?'<fieldset><legend>Refrão</legend>'+value("song").map((v,k)=>'<input data-song="'+k+'" maxlength="60" value="'+esc(v)+'" '+lock+'>').join("")+'</fieldset>':'';
   return '<li class="pk-round open'+(edits[i]?' edited':'')+'" data-round="'+i+'">'+head+'<div class="pk-round-body">'+
     (c?'<button type="button" class="link" data-seek="'+c.start+'">▶ Ouvir esta rodada no episódio</button>':'')+
+    claimsPanel(block,i)+
     '<label>Fala<textarea data-field="speech" rows="3" maxlength="'+(narrated?2500:350)+'" '+lock+'>'+esc(value("speech"))+'</textarea></label>'+
     '<div class="grid2">'+(musical?'<label>Andamento (BPM)<input type="number" data-field="bpm" min="90" max="130" step="1" value="'+value("bpm")+'" '+lock+'></label>':'')+
     '<label>Pausa no fim (segundos)<input type="number" data-field="pause" min=".5" max="3" step=".1" value="'+value("pause")+'" '+lock+'></label></div>'+song+
@@ -90,6 +91,27 @@ function round(block, i) {
     (notes.length?'<ul class="pk-requests small">'+notes.map(r=>'<li><span>'+when(r.stamp)+' · revisão '+r.version+'</span>'+esc(r.body)+'</li>').join("")+'</ul>':'')+
     (edits[i]?'<button type="button" class="quiet" data-undo="'+i+'">Desfazer alterações desta rodada</button>':'')+
     '</div></li>';
+}
+
+const checkLabel={confirmado:"confirmado",duvidoso:"duvidoso",errado:"errado"};
+function checkOf(i){return (pack.spec.contexto?.checagem?.itens||[]).find(c=>c.indice===i);}
+function claimsPanel(block,i){
+  const check=checkOf(i), claims=block.claims||[];
+  if(!claims.length && !check) return "";
+  return '<div class="pk-claims">'+(check?'<p><span class="seal '+(check.status==="confirmado"?'ok':'warn')+'">Checagem: '+esc(checkLabel[check.status]||check.status)+'</span> '+esc(check.nota)+'</p>'+
+    (check.links.length?'<p class="meta">'+check.links.map(l=>'<a href="'+esc(l)+'" target="_blank" rel="noopener">'+esc(l.replace(/^https?:\/\//,"").slice(0,60))+'</a>').join(" · ")+'</p>':''):'')+
+    (claims.length?'<details><summary>Fatos e fontes ('+claims.length+')</summary><ul>'+claims.map(c=>'<li>'+esc(c.text)+' <span class="meta">('+esc(c.source)+')</span></li>').join("")+'</ul></details>':'')+
+    (block.image?'<p class="meta">Imagem planejada: '+esc(block.image)+'</p>':'')+'</div>';
+}
+function factsSection(){
+  const chk=pack.spec.contexto?.checagem;
+  if(!chk) return "";
+  const items=chk.itens||[], bad=items.filter(c=>c.status!=="confirmado");
+  const seal=chk.aviso?'<span class="seal warn">'+esc(chk.aviso)+'</span>':bad.length?'<span class="seal warn">'+bad.length+' de '+items.length+' perguntas para conferir</span>':'<span class="seal ok">'+items.length+' perguntas confirmadas na web</span>';
+  return '<section class="pk-section"><div class="row"><h3>Checagem de fatos</h3>'+seal+'</div>'+
+    (bad.length?'<ul class="pron">'+bad.map(c=>'<li><span><b>'+esc(c.pergunta)+'</b> · '+esc(checkLabel[c.status]||c.status)+'</span><span>'+esc(c.nota)+'</span><button type="button" class="link" data-open="'+c.indice+'">Rodada '+(c.indice+1)+'</button></li>').join("")+'</ul>':'')+
+    (chk.corrigida?'<p class="meta">O roteirista já reescreveu uma vez o que o checador marcou como errado.</p>':'')+
+    (pack.spec.contexto.qualidade?.length?'<details><summary>Pendências de qualidade do roteiro ('+pack.spec.contexto.qualidade.length+')</summary><ul>'+pack.spec.contexto.qualidade.map(q=>'<li>'+esc(q)+'</li>').join("")+'</ul></details>':'')+'</section>';
 }
 
 function piece(item) {
@@ -148,6 +170,7 @@ function renderPackage() {
     '<div class="pk-stage"><div class="pk-player">'+player()+'</div><aside class="pk-request" id="request">'+requestPanel()+'</aside></div>'+aiPanel()+
     (canReview && pack.manifest.covers?'<section class="pk-section"><div class="row"><h3>Capa do episódio</h3><span class="meta">Clique para escolher a capa que vai para o YouTube</span></div><div class="covers">'+pack.manifest.covers.map((c,i)=>'<button type="button" class="cover-pick'+(pack.manifest.coverChoice===i+1?' sel':'')+'" data-cover="'+(i+1)+'" aria-pressed="'+(pack.manifest.coverChoice===i+1)+'"><img src="/pacotes/'+pack.id+'/r'+pack.version+'/'+c.file+'" alt="Capa '+(i+1)+'"><span>'+(pack.manifest.coverChoice===i+1?'✓ Escolhida':'Capa '+(i+1))+'</span></button>').join("")+'</div></section>':'')+
     (pack.manifest.pronunciation?'<section class="pk-section"><div class="row"><h3>Pronúncia</h3><span class="seal '+(pack.manifest.pronunciation.ok?'ok':'warn')+'">'+esc(pack.manifest.pronunciation.summary)+'</span></div>'+(pack.manifest.pronunciation.flagged.length?'<p class="meta">O reconhecimento de fala entendeu estas falas de outro jeito. Ouça no episódio e, se a voz errou, reescreva a fala na rodada.</p><ul class="pron">'+pack.manifest.pronunciation.flagged.map(f=>{const i=blocks.findIndex(b=>[b.speech,b.response,b.closing,...(b.song||[])].includes(f.text));return '<li><span><b>Roteiro:</b> '+esc(f.text)+'</span><span><b>Ouvido:</b> '+esc(f.heard)+'</span>'+(i>=0?'<button type="button" class="link" data-open="'+i+'">Rodada '+(i+1)+'</button>':'')+'</li>';}).join("")+'</ul>':'<p class="meta">Todas as falas foram reconhecidas como estão no roteiro.</p>')+'</section>':'')+
+    factsSection()+
     (blocks.length?'<section class="pk-section"><div class="row"><h3>Roteiro por rodada</h3><span class="meta">'+blocks.length+' rodadas · clique para editar</span></div><ol class="pk-rounds">'+blocks.map(round).join("")+'</ol></section>':'')+
     (canReview?'<section class="pk-section pk-publish"><h3>Publicação</h3><p class="meta">Destino: '+esc(pack.channel.destination_name||"canal do YouTube ainda não conectado")+' '+esc(pack.channel.destination)+'</p><div class="pk-pieces">'+pack.items.slice().sort((a,b)=>Object.keys(names).indexOf(a.kind)-Object.keys(names).indexOf(b.kind)).map(piece).join("")+'</div>'+
      '<div class="actions"><button data-all>Selecionar todas</button><button data-mode="hold">Manter em espera</button><button data-mode="private" '+(!pack.channel.destination?'disabled':'')+'>Aprovar envio privado</button><button data-mode="schedule" class="primary" '+(!pack.channel.private_ok?'disabled':'')+'>Aprovar agendamento</button></div></section>':'')+

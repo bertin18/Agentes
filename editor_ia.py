@@ -56,6 +56,37 @@ Responda somente com um objeto JSON neste formato:
 Em "episodio" e em cada rodada, inclua só os campos que mudam. "indice" começa em 0."""
 
 
+RULES_EXPLICA = """Você é a IA de edição do canal de explicações curtas (ciência, tecnologia e IA, e notícias globais;
+público adolescente e adulto, português do Brasil). Cada rodada é uma pergunta que vira um Short narrado.
+O dono revisou o vídeo e escreveu um pedido. Aplique o pedido NESTE vídeo e devolva só as mudanças em JSON.
+
+O que o motor consegue fazer hoje:
+- "speech": a fala inteira da pergunta (a primeira frase é o gancho; até 600 caracteres; para virar Short precisa
+  ficar entre 25 e 45 segundos, cerca de 0,08 s por caractere).
+- "game": a pergunta (até 90 caracteres). "pause": silêncio no fim, de 0,5 a 3 segundos.
+- Voz: "voz.tom" de 0 a 7 semitons e "voz.velocidade" de 0,8 a 1,3 (1 = normal). Só existe a voz do Cadu.
+- Título "title" (até 60) e resumo "novelty" (até 160) do episódio.
+
+O que NÃO dá para fazer agora: outra voz, imagens geradas, vídeo de acervo, música de fundo ou novas perguntas.
+Se o pedido precisar disso, faça o mais próximo possível e explique em "nao_possivel".
+
+Regras: mantenha os fatos. Não acrescente número ou afirmação nova sem ter certeza; se o pedido pedir um dado que
+você não sabe, diga em "nao_possivel". Gancho de até 12 palavras, sem "Você sabia" nem "Neste vídeo".
+Unidades e números por extenso, sem siglas nem símbolos (a voz é sintética). Sem conselho médico ou financeiro.
+
+Responda somente com um objeto JSON neste formato:
+{"resumo": "uma frase dizendo o que mudou",
+ "mudancas": ["lista curta e concreta do que foi alterado"],
+ "nao_possivel": ["o que do pedido não deu para fazer e por quê"],
+ "episodio": {"title": "...", "novelty": "...", "voz": {"tom": 0, "velocidade": 1.05}},
+ "rodadas": [{"indice": 0, "speech": "...", "game": "...", "pause": 1.0}]}
+Em "episodio" e em cada rodada, inclua só os campos que mudam. "indice" começa em 0."""
+
+
+def explainer(spec):
+    return spec.get("profile", {}).get("format") == "curiosidades"
+
+
 class EditorError(Exception):
     pass
 
@@ -73,7 +104,7 @@ def claude_binary():
 
 
 def editable(spec):
-    keys = ("game", "round", "speech", "response", "closing", "song", "bpm", "pause", "guia", "nomes", "beats")
+    keys = ("game", "round", "speech", "response", "closing", "song", "bpm", "pause", "guia", "nomes", "beats", "claims")
     rounds = [{"indice": i, **{k: b[k] for k in keys if k in b}} for i, b in enumerate(spec["blocks"])]
     return {"title": spec["title"], "novelty": spec.get("novelty", ""), "voz": spec.get("voz", {"tom": 0, "velocidade": 1}),
             "personagem": spec.get("personagem"), "rodadas": rounds}
@@ -88,6 +119,8 @@ def estimate(spec):
     """Duração aproximada de cada rodada musical, seguindo a mesma conta de compassos da montagem."""
     speed = (spec.get("voz") or {}).get("velocidade", 1)
     seconds = []
+    if explainer(spec):
+        return [round(len(b["speech"])*CHAR/speed+b.get("pause", 1), 1) for b in spec["blocks"]]
     for b in spec["blocks"]:
         if b.get("style") != "musical":
             return None
@@ -110,7 +143,7 @@ def timing_problem(spec):
     if per is None:
         return ""
     total = sum(per)
-    if not EPISODE[0] <= total <= EPISODE[1]:
+    if not explainer(spec) and not EPISODE[0] <= total <= EPISODE[1]:
         return f"O episódio ficaria com cerca de {round(total)} s; precisa ficar entre {EPISODE[0]} e {EPISODE[1]} s."
     for n, i in enumerate(spec.get("cuts", [])):
         if not SHORT[0] <= per[i] <= SHORT[1]:
@@ -121,13 +154,15 @@ def timing_problem(spec):
 def prompt(spec, request, feedback=""):
     history = [{"pedido": e["pedido"], "resumo": e.get("resumo", "")} for e in spec.get("edicoes_ia", [])][-5:]
     per = estimate(spec)
+    limits = (f"as rodadas {spec.get('cuts', [])} viram Shorts e cada uma deve ficar entre {SHORT[0]} e {SHORT[1]} s; "
+              f"cada caractere de fala soma cerca de {CHAR} s.") if explainer(spec) else None
     timing = {} if per is None else {
         "duracao_estimada_segundos": round(sum(per)), "segundos_por_rodada": per,
-        "limites": f"episódio entre {EPISODE[0]} e {EPISODE[1]} s; as rodadas {spec.get('cuts', [])} viram Shorts e cada uma "
+        "limites": limits or f"episódio entre {EPISODE[0]} e {EPISODE[1]} s; as rodadas {spec.get('cuts', [])} viram Shorts e cada uma "
                    f"deve ficar entre {SHORT[0]} e {SHORT[1]} s; cada caractere de fala soma cerca de {CHAR} s e um bpm "
                    "menor deixa a rodada mais longa. Se alongar umas falas, encurte outras."}
     data = {"pedido_do_dono": request, "edicoes_anteriores": history, "duracao": timing, "video_atual": editable(spec)}
-    text = RULES + "\n\nDados:\n" + json.dumps(data, ensure_ascii=False)
+    text = (RULES_EXPLICA if explainer(spec) else RULES) + "\n\nDados:\n" + json.dumps(data, ensure_ascii=False)
     if feedback:
         text += "\n\nSua resposta anterior não coube no tempo: " + feedback + " Refaça respeitando os limites."
     return text
@@ -220,8 +255,10 @@ def merge(spec, answer):
         musical = block.get("style") == "musical"
         if edit.get("speech"):
             block["speech"] = text(edit["speech"], 350 if block.get("type") != "narrado" else 2500, "fala")
+            if block.get("hook"):
+                block["hook"] = text(re.split(r"(?<=[.!?])\s", block["speech"], maxsplit=1)[0], 120, "gancho")
         if edit.get("game"):
-            block["game"] = text(edit["game"], 40, "jogo")
+            block["game"] = text(edit["game"], 90 if block.get("type") == "narrado" else 40, "jogo")
         if musical:
             if edit.get("response"):
                 block["response"] = text(edit["response"], 60, "chamada")

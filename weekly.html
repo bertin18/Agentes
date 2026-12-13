@@ -7,7 +7,7 @@
 <dialog id="config"><form id="profile"><div class="row"><h2>Perfil do canal</h2><button type="button" id="close">Fechar</button></div>
 <label>Perfil<select name="id"></select></label><label>Nome do canal<input name="name" required maxlength="90"></label>
 <div class="grid2"><label>Nicho<input name="niche" required></label><label>Público<input name="audience" required></label></div>
-<label>Formato editorial<select name="format"><option value="ritmos">Brincadeiras musicais infantis</option><option value="narrado">Série narrada com referências próprias</option></select></label>
+<label>Formato editorial<select name="format"><option value="ritmos">Brincadeiras musicais infantis</option><option value="curiosidades">Explicações curtas: ciência, tecnologia e IA, notícias globais</option><option value="narrado">Série narrada com referências próprias</option></select></label>
 <div id="sources" hidden><label><input type="checkbox" name="kids"> Conteúdo destinado a crianças</label><label>Catálogo de pautas (JSON)<textarea name="catalog" rows="6"></textarea></label><p class="meta">Informe título, objetivo, referência, blocos narrados e dois índices de corte por pauta. O LEIA-ME inclui o modelo.</p></div>
 <label>Identidade visual<input name="identity" required></label><label>Custo de operação por hora (R$)<input name="hourly_cost" type="number" min="0" max="10000" step=".01"></label>
 <label class="perm">Produzir semanalmente<input type="checkbox" name="active"></label><button type="submit">Salvar perfil</button></form>

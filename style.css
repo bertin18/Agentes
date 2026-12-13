@@ -262,3 +262,4 @@ button.link{background:none;border:0;padding:0;color:#5a3fb0;font-weight:600;cur
 .production pre{margin:6px 0 0;padding:8px 10px;background:#1f2a30;color:#e9f1ef;border-radius:8px;font-size:12px;white-space:pre-wrap}
 @keyframes prodpulse{50%{transform:scale(1.25)}}
 @media (prefers-reduced-motion:reduce){.prod-steps li.working .mark{animation:none}.production .bar span{transition:none}}
+.pk-claims{background:#f7f5ef;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}.pk-claims p{margin:4px 0}.pk-claims ul{margin:6px 0 0;padding-left:18px}
