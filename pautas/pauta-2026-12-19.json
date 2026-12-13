@@ -1,0 +1,208 @@
+{
+  "titulo": "A Terra parada, a Lua de carro e a IA que chuta",
+  "objetivo": "Seis perguntas curtas: o que muda quando o planeta, o corpo e a tecnologia saem do normal.",
+  "descricao": "O que aconteceria se a Terra parasse de girar? Quanto tempo de carro até a Lua? Por que astronautas voltam mais altos? E, na tecnologia: por que a IA inventa respostas, se dá para clonar uma voz com três segundos e como pesquisar qualquer coisa da tela só circulando com o dedo. Cada resposta tem a fonte na descrição do Short.",
+  "perguntas": [
+    {
+      "pilar": "Ciência",
+      "serie": "E se…",
+      "pergunta": "E se a Terra parasse de girar de repente?",
+      "titulo_short": "E se a Terra parasse de girar de repente?",
+      "gancho": "Se a Terra parasse de repente, tudo sairia voando para o leste.",
+      "fala": "Se a Terra parasse de repente, tudo sairia voando para o leste. No equador, o chão gira a cerca de mil e seiscentos quilômetros por hora, e você gira junto sem perceber. Se o planeta travasse, seu corpo continuaria nessa velocidade, como num ônibus que freia de uma vez. O ar também: viriam ventos mais fortes que qualquer furacão. E o dia mudaria: cada lado ficaria uns seis meses no sol e seis no escuro. Calma, é só um cenário: nada freia a Terra assim. Você encararia seis meses de noite?",
+      "imagem": "A Terra vista do espaço, com a linha do equador iluminada e rastros de vento varrendo a superfície para o leste, luz do Sol vindo da esquerda.",
+      "afirmacoes": [
+        {
+          "texto": "A superfície da Terra no equador gira a cerca de 1.600 km/h.",
+          "fonte": "Space.com, What would happen if Earth stopped spinning? (Andrew Layden, Bowling Green State University)"
+        },
+        {
+          "texto": "Por inércia, o que está sobre a superfície continuaria se movendo na velocidade da rotação se o planeta parasse de repente.",
+          "fonte": "Space.com, What would happen if Earth suddenly stopped spinning?"
+        },
+        {
+          "texto": "Sem rotação, dias e noites durariam cerca de seis meses cada.",
+          "fonte": "Space.com, What would happen if Earth stopped spinning? (Andrew Layden)"
+        }
+      ]
+    },
+    {
+      "pilar": "Ciência",
+      "serie": "Escala",
+      "pergunta": "Quanto tempo levaria para ir de carro até a Lua?",
+      "titulo_short": "Quanto tempo levaria para ir de carro até a Lua?",
+      "gancho": "De carro, a viagem até a Lua levaria mais de cinco meses.",
+      "fala": "De carro, a viagem até a Lua levaria mais de cinco meses. A Lua fica, em média, a trezentos e oitenta e quatro mil quilômetros. A cem quilômetros por hora, sem parar, são umas três mil e oitocentas horas: cerca de cento e sessenta dias ao volante. É quase dez voltas na Terra pelo equador. As missões Apollo fizeram o caminho em pouco mais de três dias. E a distância muda: entre o ponto mais perto e o mais longe são mais de quarenta mil quilômetros. Quantas playlists você levaria?",
+      "imagem": "Um carro antigo numa estrada que sobe em curva pelo céu noturno até uma Lua cheia enorme, faróis acesos, vista de trás do carro.",
+      "afirmacoes": [
+        {
+          "texto": "A distância média da Terra à Lua é de 384.400 km.",
+          "fonte": "Royal Museums Greenwich, How far away is the Moon?"
+        },
+        {
+          "texto": "A 100 km/h, 384.400 km levam 3.844 horas, cerca de 160 dias.",
+          "fonte": "Cálculo a partir da distância média (Royal Museums Greenwich)"
+        },
+        {
+          "texto": "A circunferência da Terra no equador é de cerca de 40.075 km, então 384.400 km equivalem a quase dez voltas.",
+          "fonte": "NASA, Earth Fact Sheet"
+        },
+        {
+          "texto": "As missões tripuladas Apollo levaram em média pouco mais de 78 horas até a órbita lunar.",
+          "fonte": "Royal Museums Greenwich, How far away is the Moon?"
+        },
+        {
+          "texto": "No perigeu a Lua fica a 363.104 km e no apogeu a cerca de 405.696 km, diferença de mais de 40 mil km.",
+          "fonte": "Royal Museums Greenwich, How far away is the Moon?"
+        }
+      ]
+    },
+    {
+      "pilar": "Ciência",
+      "serie": "Por que o corpo…",
+      "pergunta": "Por que astronautas voltam mais altos do espaço?",
+      "titulo_short": "Por que astronautas voltam mais altos do espaço?",
+      "gancho": "No espaço, um astronauta pode ganhar até cinco centímetros de altura.",
+      "fala": "No espaço, um astronauta pode ganhar até cinco centímetros de altura. Aqui na Terra, a gravidade aperta a coluna o dia todo, como uma mola sempre empurrada para baixo. Em órbita, sem esse peso, as vértebras se afastam um pouco e a coluna se estica: até três por cento a mais. Numa pessoa de um metro e oitenta, isso dá uns cinco centímetros. Mas o ganho é emprestado: poucos meses depois da volta, a altura volta ao normal. Você trocaria cinco centímetros por um ano sem gravidade?",
+      "imagem": "Silhueta lateral de um astronauta flutuando dentro de uma estação espacial, com a coluna destacada em luz azul, a Terra pela janela ao fundo.",
+      "afirmacoes": [
+        {
+          "texto": "Astronautas podem ficar até 3% mais altos em microgravidade; uma pessoa de 1,80 m pode ganhar até 5 cm.",
+          "fonte": "Scientific American, Strange but True: Astronauts Get Taller in Space"
+        },
+        {
+          "texto": "Sem a gravidade pressionando a coluna, as vértebras se expandem e relaxam.",
+          "fonte": "Scientific American, Strange but True: Astronauts Get Taller in Space"
+        },
+        {
+          "texto": "A altura volta ao normal alguns meses depois do retorno à Terra.",
+          "fonte": "Scientific American, Strange but True: Astronauts Get Taller in Space"
+        }
+      ]
+    },
+    {
+      "pilar": "Tecnologia e IA",
+      "serie": "Como funciona",
+      "pergunta": "Por que a IA às vezes inventa respostas?",
+      "titulo_short": "Por que a IA às vezes inventa respostas?",
+      "gancho": "A IA inventa respostas porque foi treinada para chutar.",
+      "fala": "A IA inventa respostas porque foi treinada para chutar. Um assistente de conversa aprende prevendo a próxima palavra de textos, e texto bem escrito não vem com etiqueta de verdadeiro ou falso. Depois, nos testes, ele ganha ponto quando acerta e nada quando diz que não sabe. É como prova de múltipla escolha: chutar às vezes dá certo, deixar em branco sempre zera. Em dois mil e vinte e cinco, a OpenAI propôs punir mais o erro confiante do que a dúvida. Você confere o que a IA te responde?",
+      "imagem": "Uma folha de prova de múltipla escolha sobre a mesa, com bolinhas preenchidas por um braço robótico fino, luz de luminária quente, vista de cima.",
+      "afirmacoes": [
+        {
+          "texto": "No pré-treino, o modelo aprende a prever a próxima palavra sem rótulos de verdadeiro ou falso.",
+          "fonte": "OpenAI, Why language models hallucinate, 5 de setembro de 2025"
+        },
+        {
+          "texto": "Avaliações que só medem acerto recompensam o chute em vez de admitir incerteza, como numa prova de múltipla escolha.",
+          "fonte": "OpenAI, Why language models hallucinate, 5 de setembro de 2025"
+        },
+        {
+          "texto": "Os autores (OpenAI, setembro de 2025) propõem penalizar erros confiantes mais do que a incerteza.",
+          "fonte": "OpenAI, Why language models hallucinate, 5 de setembro de 2025"
+        }
+      ]
+    },
+    {
+      "pilar": "Tecnologia e IA",
+      "serie": "Verdade ou golpe",
+      "pergunta": "Dá para clonar uma voz com três segundos de áudio?",
+      "titulo_short": "Dá para clonar uma voz com três segundos de áudio?",
+      "gancho": "Três segundos da sua voz já bastaram para uma IA imitar você.",
+      "fala": "Três segundos da sua voz já bastaram para uma IA imitar você. Em janeiro de dois mil e vinte e três, a Microsoft mostrou um modelo de pesquisa que copiava um timbre a partir de uma gravação de três segundos. Ele não foi liberado ao público, e com mais áudio a cópia melhora. Mas o risco é real: órgãos de defesa do consumidor alertam para o golpe da voz clonada de parente pedindo dinheiro. A dica: desligue e ligue de volta para o número que você já conhece. Sua família tem uma palavra-código?",
+      "imagem": "Um celular sobre a mesa mostrando uma onda sonora curta, com uma segunda onda idêntica surgindo ao lado em outra cor, luz fria de noite.",
+      "afirmacoes": [
+        {
+          "texto": "O VALL-E, da Microsoft Research, sintetiza fala personalizada a partir de uma gravação de 3 segundos de um locutor desconhecido.",
+          "fonte": "Microsoft Research, VALL-E (artigo arXiv 2301.02111, janeiro de 2023)"
+        },
+        {
+          "texto": "O VALL-E é apenas para demonstração de pesquisa e não foi liberado ao público.",
+          "fonte": "Microsoft Research, página do projeto VALL-E"
+        },
+        {
+          "texto": "A FTC alertou em março de 2023 para golpes de emergência familiar com voz clonada e recomenda ligar de volta para um número conhecido.",
+          "fonte": "FTC Consumer Alert, Scammers use AI to enhance their family emergency schemes, 20 de março de 2023"
+        }
+      ]
+    },
+    {
+      "pilar": "Tecnologia e IA",
+      "serie": "Recurso escondido",
+      "pergunta": "Dá para pesquisar algo da tela só circulando com o dedo?",
+      "titulo_short": "Dá para pesquisar algo da tela só circulando com o dedo?",
+      "gancho": "Segure a barrinha do Android e circule qualquer coisa na tela.",
+      "fala": "Segure a barrinha do Android e circule qualquer coisa na tela. O recurso do Google se chama Circule para Pesquisar e chegou em janeiro de dois mil e vinte e quatro, primeiro nos Pixel oito e nos Galaxy S vinte e quatro. Funciona assim: você segura o botão de início ou a barrinha de navegação, a tela congela e você circula, rabisca ou toca no que quer, como um tênis num vídeo. A busca abre por cima, sem sair do aplicativo. Qual foi a última coisa que você quis pesquisar de um vídeo?",
+      "imagem": "Close de um celular Android na mão, com um dedo desenhando um círculo brilhante em volta de um tênis numa cena de vídeo pausada, fundo desfocado.",
+      "afirmacoes": [
+        {
+          "texto": "O Circle to Search foi anunciado em 17 de janeiro de 2024 e chegou em 31 de janeiro de 2024 nos Pixel 8, Pixel 8 Pro e na linha Galaxy S24.",
+          "fonte": "Google, The Keyword, Circle (or highlight or scribble) to Search, 17 de janeiro de 2024"
+        },
+        {
+          "texto": "Para ativar, mantenha pressionado o botão de início ou a barra de navegação; dá para circular, destacar, rabiscar ou tocar.",
+          "fonte": "Google, The Keyword, 17 de janeiro de 2024; Android.com, How to use Circle to Search"
+        },
+        {
+          "texto": "Em português, o recurso se chama Circule para Pesquisar.",
+          "fonte": "Google Brasil, blog, Circule (destaque ou rabisque) para Pesquisar no Google"
+        }
+      ]
+    }
+  ],
+  "recomendacoes_usadas": [],
+  "checagem": {
+    "itens": [
+      {
+        "indice": 0,
+        "status": "confirmado",
+        "nota": "Velocidade no equador e dias de seis meses conferidos no Space.com. Os ventos são dedução por inércia: ar a cerca de 1.600 km/h, bem acima dos furacões mais fortes. A fala avisa que é um cenário.",
+        "links": [
+          "https://www.space.com/what-would-happen-if-earth-stopped-spinning"
+        ]
+      },
+      {
+        "indice": 1,
+        "status": "confirmado",
+        "nota": "Distância média, perigeu, apogeu e tempo das Apollo conferidos no Royal Museums Greenwich. 384.400 km a 100 km/h dá 3.844 h, cerca de 160 dias; 9,6 voltas no equador.",
+        "links": [
+          "https://www.rmg.co.uk/stories/space-astronomy/how-far-away-moon"
+        ]
+      },
+      {
+        "indice": 2,
+        "status": "confirmado",
+        "nota": "Até 3% mais alto, cerca de 5 cm numa pessoa de 1,80 m, e volta ao normal em alguns meses, conforme a Scientific American.",
+        "links": [
+          "https://scientificamerican.com/article/astronauts-get-taller-in-space"
+        ]
+      },
+      {
+        "indice": 3,
+        "status": "confirmado",
+        "nota": "Previsão da próxima palavra, testes que premiam o chute e a proposta de punir o erro confiante estão no texto da OpenAI de 5 de setembro de 2025.",
+        "links": [
+          "https://openai.com/index/why-language-models-hallucinate/"
+        ]
+      },
+      {
+        "indice": 4,
+        "status": "confirmado",
+        "nota": "VALL-E (Microsoft Research, janeiro de 2023) usa gravação de 3 segundos e é só demonstração de pesquisa. Alerta da FTC de março de 2023 recomenda ligar de volta para um número conhecido.",
+        "links": [
+          "https://www.microsoft.com/research/project/vall-e-x/vall-e/",
+          "https://consumer.ftc.gov/scams/family-emergency-scams"
+        ]
+      },
+      {
+        "indice": 5,
+        "status": "confirmado",
+        "nota": "Anunciado em 17/01/2024, lançado em 31/01/2024 nos Pixel 8 e Galaxy S24; ativa segurando o botão de início ou a barra de navegação. Nome em português conferido no blog do Google Brasil.",
+        "links": [
+          "https://blog.google/products/search/google-circle-to-search-android/",
+          "https://blog.google/intl/pt-br/circule-destaque-ou-rabisque-para-pesquisar-no-google/"
+        ]
+      }
+    ]
+  }
+}

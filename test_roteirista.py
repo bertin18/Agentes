@@ -130,7 +130,7 @@ def question(n, **extra):
 
 
 CURIOSO = {"titulo": "Explicações da semana", "objetivo": "Três pilares em perguntas curtas", "descricao": "Sete perguntas.",
-           "perguntas": [question(n) for n in range(6)] + [question(6, pilar="Notícias globais")], "cortes": [0, 3], "recomendacoes_usadas": []}
+           "perguntas": [question(n) for n in range(6)] + [question(6, pilar="Notícias globais")], "recomendacoes_usadas": []}
 
 
 class Queue:
@@ -185,7 +185,7 @@ class CuriosidadesTest(unittest.TestCase):
         self.assertEqual(len(queue.calls), 3)
         self.assertIn("web_search", json.dumps(queue.calls[0]["tools"]))
         self.assertIn("Notícia real da semana", queue.calls[1]["messages"][0]["content"])
-        self.assertEqual(result["cuts"], [0, 3])
+        self.assertEqual(result["cuts"], list(range(7)))  # toda pergunta vira Short
         self.assertEqual(len(result["blocks"]), 7)
         self.assertEqual(result["blocks"][0]["type"], "narrado")
         self.assertEqual(result["blocks"][0]["claims"][0]["source"], "NASA, página de ciência")
@@ -220,6 +220,32 @@ class CuriosidadesTest(unittest.TestCase):
         previous = [{"theme": "x", "mix_topics": [], "blocks": [{"type": "narrado", "game": CURIOSO["perguntas"][1]["pergunta"]}]}]
         brief = episode.brief(dict(episode.CURIOSIDADES), previous, "2030-05-04")
         self.assertTrue(any("já foi usada" in p for p in roteirista_ia.review(CURIOSO, brief)))
+
+    def test_review_never_accepts_a_speech_the_assembly_refuses(self):
+        brief = episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")
+        for size, flagged in ((520, False), (521, True), (540, True)):
+            item = CURIOSO["perguntas"][0]
+            text = (item["fala"] + " Mais um detalhe." * 20)[:size].rstrip()
+            text += "a" * (size - len(text))
+            long = {**CURIOSO, "perguntas": [{**item, "fala": text}] + CURIOSO["perguntas"][1:]}
+            self.assertEqual(any("caracteres" in p for p in roteirista_ia.review(long, brief)), flagged, size)
+            if flagged:
+                with self.assertRaises(ValueError):
+                    roteirista_ia.from_curiosidades(brief, long)
+            else:
+                self.assertEqual(len(roteirista_ia.from_curiosidades(brief, long)["cuts"]), 7)
+
+    def test_external_pauta_is_imported_with_one_short_per_question(self):
+        import importar_pauta, weekly
+        pid, count = importar_pauta.importar(Path(__file__).with_name("pautas") / "pauta-2026-12-19.json", "2026-12-19")
+        self.assertEqual(count, 6)
+        weekly.work(pid, "roteirista")
+        detail = weekly.detail(pid)
+        self.assertEqual(detail["phase"], "rendering")
+        self.assertEqual(detail["spec"]["cuts"], list(range(6)))
+        self.assertEqual(detail["spec"]["contexto"]["checagem"]["itens"][5]["status"], "confirmado")
+        with self.assertRaises(SystemExit):
+            importar_pauta.importar(Path(__file__).with_name("pautas") / "pauta-2026-12-19.json", "2026-12-19")
 
     def test_without_key_the_package_waits_instead_of_using_a_template(self):
         brief = episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")

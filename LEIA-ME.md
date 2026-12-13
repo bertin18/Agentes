@@ -84,7 +84,7 @@ Para conferir: `npx --yes paperclipai@2026.1202.0 doctor --data-dir dados\paperc
 
 A aba **Pacotes semanais** (`/pacotes`) tem um menu lateral:
 
-- **Aprovação**: totais de peças aguardando, aprovadas, agendadas e publicadas, e a fila de episódios com capa, duração, selos de checagem (áudio, duração, Shorts, formato e sincronia) e os dois Shorts de cada episódio logo abaixo. **Aprovar** abre a publicação do pacote com as peças marcadas; **Revisar** abre a edição.
+- **Aprovação**: totais de peças aguardando, aprovadas, agendadas e publicadas, e a fila de episódios com capa, duração, selos de checagem (áudio, duração, Shorts, formato e sincronia) e os Shorts de cada episódio logo abaixo (dois nos canais musical e narrado, um por pergunta no de explicações curtas). **Aprovar** abre a publicação do pacote com as peças marcadas; **Revisar** abre a edição.
 - **Agenda**, **Shorts** e **Publicados**: as peças por data, todos os cortes e o que já está no YouTube.
 - **Fábrica**: a linha de produção do pacote em andamento (Pauta, Roteiro, Narração e trilha, Montagem, Shorts, Capa, Checagem, Aprovação e Agenda), com o agente de cada estação, o estado e o que está fazendo agora, além da equipe do Paperclip. A tela atualiza a cada 5 segundos.
 
@@ -128,8 +128,11 @@ Como os agentes trabalham nesse formato:
 3. **Revisão de qualidade**: o estúdio confere gancho, tamanho da fala, aberturas proibidas ("Você sabia", "Neste vídeo"), siglas que a voz lê mal, fontes e perguntas repetidas. O que falhar volta uma vez para o roteirista.
 4. **Checagem de fatos**: uma segunda chamada ao Claude, com busca na web, marca cada pergunta como confirmada, duvidosa ou errada. O que vier errado é reescrito uma vez e checado de novo. Veja o resultado em **Checagem de fatos** no pacote e, por pergunta, em **Roteiro por rodada**.
 5. **Título e descrição**: cada Short sai com o próprio título e as fontes na descrição.
+6. **Shorts**: toda pergunta vira um Short, publicado um por dia de domingo a sexta às 10h (com notícias ligadas, os que passarem de seis vão às 18h). A revisão de qualidade aceita falas de 340 a 520 caracteres, o mesmo limite da montagem.
 
 Esse formato não tem molde local: sem a chave da Anthropic, o pacote fica em erro com nova tentativa em vez de publicar um roteiro sem fato checado. Custo estimado com o Opus 5.5: de US$ 0,60 a US$ 1,50 por pacote, conforme quantas buscas e correções forem necessárias. `CORTE_CHECAGEM=0` desliga a checagem de fatos.
+
+Para produzir uma pauta escrita fora dos agentes (por exemplo, quando a chave da Anthropic não está disponível), salve-a no formato do roteirista, como em `pautas/pauta-2026-12-19.json`, e execute `py -3 importar_pauta.py pautas/pauta-2026-12-19.json 2026-12-19` com o Corte aberto. A pauta passa pela mesma revisão de qualidade e entra direto na fila do produtor. O campo opcional `checagem` traz a checagem de fatos feita à mão e aparece em **Checagem de fatos**. Se ainda não houver um canal de explicações curtas, o importador cria um desligado da pauta automática; ligue-o em **Configurações** quando a chave estiver configurada.
 
 Ainda não existe imagem por cena: a tela mostra o pilar e a pergunta. A descrição da cena (`image`) já sai em cada pergunta para quando houver um serviço de imagens.
 

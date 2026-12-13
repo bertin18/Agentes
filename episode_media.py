@@ -674,8 +674,8 @@ def render(spec, destination):
         print(f"Bloco {index+1}/{len(spec['blocks'])}",flush=True)
     output={}
     captions={}
-    for name,indices in [("episodio",list(range(len(blocks)))),("corte1",[spec["cuts"][0]]),("corte2",[spec["cuts"][1]])]:
-        print("Etapa: "+("montagem" if name=="episodio" else "shorts "+name[-1]),flush=True)
+    for name,indices in [("episodio",list(range(len(blocks))))]+[("corte"+str(n+1),[i]) for n,i in enumerate(spec["cuts"])]:
+        print("Etapa: "+("montagem" if name=="episodio" else "shorts "+name[5:]),flush=True)
         orientation="long" if name=="episodio" else "short"
         paths=[blocks[i]["folder"] for i in indices]
         for listing,filename in [("video",orientation+"-cfr.mp4"),("audio","mix.wav")]:
