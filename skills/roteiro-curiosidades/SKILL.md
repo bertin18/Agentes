@@ -22,6 +22,7 @@ O pacote semanal tem 6 perguntas (8 com notícias ligadas). Cada pergunta é um 
 - Fala de 380 a 500 caracteres: gancho, resposta em dois ou três passos com uma comparação do dia a dia, virada com um detalhe extra e uma pergunta curta para os comentários.
 - Escrita para voz sintética: unidades e números por extenso, sem siglas, símbolos ou parênteses.
 - `claims`: cada fato com a fonte. `image`: a cena que aparece na tela.
+- `cenas`: a fala contada em 4 a 7 cenas animadas. Os trechos de fala das cenas, juntos e na ordem, formam a fala inteira. Cada cena tem um destaque de até 40 caracteres e um visual do catálogo de `cenas.py` (`cenas.VISUAIS`). A primeira cena mostra o gancho e a última é um `comentario` com a pergunta ao público. A mesma animação aparece no máximo duas vezes por pergunta.
 
 ## Qualidade e checagem
 

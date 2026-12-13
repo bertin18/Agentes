@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from piper_tts import PiperVoice, SynthesisConfig
 from episode import GESTURES, digest
+import cenas
 
 ROOT = Path(__file__).resolve().parent
 RUNTIME = Path(os.environ.get("CORTE_RUNTIME", ROOT / "dados" / "runtime"))
@@ -310,10 +311,25 @@ def words(text):
     return re.findall(r"[a-z0-9]+", text)
 
 
+def scenes_of(block):
+    """Cenas animadas da pergunta, se as falas das cenas formam exatamente a fala do bloco.
+    Uma fala editada depois (sem refazer as cenas) volta para a tela simples da pergunta."""
+    scenes = block.get("scenes") or []
+    if block.get("type") != "narrado" or not scenes:
+        return None
+    joined = " ".join(" ".join(str(sc.get("speech", "")).split()) for sc in scenes)
+    if joined != " ".join(block["speech"].split()):
+        return None
+    return cenas.normalize(scenes)
+
+
 def spoken_texts(spec):
     texts = []
     for block in spec["blocks"]:
-        texts += [block.get("speech", ""), block.get("response", ""), block.get("closing", ""), *block.get("song", [])]
+        scenes = scenes_of(block)
+        if scenes:
+            texts += [sc["speech"] for sc in scenes]
+        texts += [block.get("speech", "") if not scenes else "", block.get("response", ""), block.get("closing", ""), *block.get("song", [])]
     return list(dict.fromkeys(t for t in texts if t and t.strip()))
 
 
@@ -375,9 +391,23 @@ def score(block, cache, folder):
         data=voice_data(text,cache)
         add("voice",label,data)
         spoken.append((start,start+len(data)/RATE,text))
-    speak(block["game"],block["speech"])
+    scenes=scenes_of(block)
+    if scenes:
+        for n,sc in enumerate(scenes):
+            start=sum(c["frames"] for c in cues)/FPS
+            data=voice_data(sc["speech"],cache)
+            add("voice",block["game"],data)
+            cues[-1].update(scene=n,text=sc["speech"])
+            spoken.append((start,start+len(data)/RATE,sc["speech"]))
+            if n<len(scenes)-1:
+                add("rest",block["game"],silence(.18))
+                cues[-1]["scene"]=n
+    else:
+        speak(block["game"],block["speech"])
     if block.get("type")=="narrado":
         add("rest",block["game"],silence(block["pause"]))
+        if scenes:
+            cues[-1]["scene"]=len(scenes)-1
         subtitles(folder,spoken)
         with wave.open(str(folder/"mix.wav"),"wb") as wav:
             wav.setparams((1,2,RATE,0,"NONE",""))
@@ -611,10 +641,59 @@ def cover(spec, variant, seconds):
     return canvas
 
 
+def animated(folder, name, block, cues, output):
+    """Vídeo da pergunta contada em cenas: quadros desenhados a 24 por segundo e enviados direto ao ffmpeg."""
+    scenes=scenes_of(block)
+    size=SIZE[name]
+    colors=PILLAR_COLORS.get(block.get("pillar"),("#16323a","#f2d59a"))
+    cenas.setup(FONTS)
+    duration=sum(c["frames"] for c in cues)/FPS
+    spans=[]  # (início, fim) de cada cena e de cada cue
+    at=0.
+    for c in cues:
+        spans.append((at,at+c["frames"]/FPS,c))
+        at+=c["frames"]/FPS
+    bounds={}
+    for a,b,c in spans:
+        n=c.get("scene",0)
+        lo,hi=bounds.get(n,(a,b))
+        bounds[n]=(min(lo,a),max(hi,b))
+    total=round(duration*cenas.ANIM_FPS)
+    proc=subprocess.Popen([binary("ffmpeg"),"-nostdin","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24",
+                           "-s",f"{size[0]}x{size[1]}","-r",str(cenas.ANIM_FPS),"-i","pipe:0","-an","-c:v","libx264",
+                           "-threads","2","-preset","veryfast","-crf","22","-pix_fmt","yuv420p","temp.mp4"],
+                          cwd=folder,stdin=subprocess.PIPE,stderr=subprocess.PIPE)
+    try:
+        index=0
+        caption=""
+        for f in range(total):
+            now=f/cenas.ANIM_FPS
+            while index<len(spans)-1 and now>=spans[index][1]:
+                index+=1
+            a,b,c=spans[index]
+            n=c.get("scene",0)
+            lo,hi=bounds[n]
+            if c["kind"]=="voice":
+                caption=cenas.caption_at(c["text"],now-a,b-a)
+            image=cenas.frame(size,block,scenes[n],(now-lo)/max(.01,hi-lo),now,caption,now/duration,colors)
+            proc.stdin.write(image.tobytes())
+        proc.stdin.close()
+        if proc.wait():
+            raise RuntimeError(proc.stderr.read().decode(errors="replace")[-1800:])
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    (folder/"temp.mp4").replace(output)
+    return output
+
+
 def segment(folder, name, block, cues):
     output=folder/(name+"-cfr.mp4")
     if output.exists():
         return output
+    if scenes_of(block):
+        return animated(folder, name, block, cues, output)
     items=[]
     for cue in cues:
         key=[cue["kind"],cue["label"],cue["step"]]+([cue["pulse"],cue["bar"]] if "pulse" in cue else [])
@@ -658,7 +737,7 @@ def render(spec, destination):
     elapsed=0.
     extra=configure(spec)
     for index,block in enumerate(spec["blocks"]):
-        folder=cache/digest([block,VOICE_HASH,"media-v1"]+([extra] if extra else []))
+        folder=cache/digest([block,VOICE_HASH,"media-v2" if scenes_of(block) else "media-v1"]+([extra] if extra else []))
         folder.mkdir(exist_ok=True)
         cuefile=folder/"cues.json"
         if not cuefile.exists() or not (folder/"subs.json").exists():
