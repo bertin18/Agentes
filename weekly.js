@@ -2,7 +2,7 @@
 const $ = sel => document.querySelector(sel);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const labels = {writing:"Preparando roteiro",rendering:"Produzindo mídia",checking:"Verificando arquivos",review:"Para verificar",held:"Em espera",approved:"Aprovado para envio",uploading:"Enviando",private:"Privado confirmado",confirming:"Confirmando no YouTube",scheduled:"Agendado",published:"Publicado",upload_error:"Envio interrompido",adjustment:"Em ajuste"};
-const names = {episodio:"Episódio",corte1:"Short 1",corte2:"Short 2"};
+const names = new Proxy({episodio:"Episódio"},{get:(t,k)=>t[k] ?? (String(k).startsWith("corte")?"Short "+String(k).slice(5):k)});
 const label = key => labels[key] || (key.startsWith("failed_") ? "Produção interrompida" : key);
 const money = n => Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const clock = s => Math.floor(s/60)+"min "+String(Math.floor(s%60)).padStart(2,"0")+"s";
@@ -213,14 +213,15 @@ function sidebar() {
 function checks(d) {
   const out=d.manifest.outputs||{};
   if(!out.episodio) return [];
-  const all=Object.values(out);
+  const all=Object.values(out), cuts=Object.keys(out).filter(k=>k!=="episodio");
+  const musical=(d.spec.profile?.format||"ritmos")==="ritmos";
   return [
     ["Áudio", all.every(o=>o.peak>0 && o.peak<1), "volume dentro do limite em todas as peças"],
-    ["Duração", out.episodio.seconds>=480 && out.episodio.seconds<=600, "episódio entre 8 e 10 minutos"],
-    ["Shorts", ["corte1","corte2"].every(k=>out[k] && out[k].seconds>=25 && out[k].seconds<=45), "cortes entre 25 e 45 segundos"],
-    ["Formato", out.episodio.width===1280 && ["corte1","corte2"].every(k=>out[k]?.height===1280), "16∶9 no episódio e 9∶16 nos Shorts"],
+    ...(musical?[["Duração", out.episodio.seconds>=480 && out.episodio.seconds<=600, "episódio entre 8 e 10 minutos"]]:[]),
+    ["Shorts", cuts.length>0 && cuts.every(k=>out[k] && out[k].seconds>=25 && out[k].seconds<=45), "cortes entre 25 e 45 segundos"],
+    ["Formato", out.episodio.width===1280 && cuts.every(k=>out[k]?.height===1280), "16∶9 no episódio e 9∶16 nos Shorts"],
     ["Sincronia", !!d.manifest.specHash, "imagem e som conferidos na checagem"],
-    ["Legenda", ["episodio","corte1","corte2"].every(k=>d.manifest.captions?.[k]?.lines>0), "arquivo de legenda gerado para cada peça"],
+    ["Legenda", ["episodio",...cuts].every(k=>d.manifest.captions?.[k]?.lines>0), "arquivo de legenda gerado para cada peça"],
     ...(d.manifest.pronunciation?[["Pronúncia", d.manifest.pronunciation.ok, d.manifest.pronunciation.summary+" · confira na revisão", true]]:[]),
   ];
 }
@@ -400,7 +401,7 @@ $("#package").onclick=e=>{
   if(b.hasAttribute("data-produce")){
     const list=Object.entries(edits).map(([i,v])=>({block:Number(i),...v}));
     const note=$("#note").value.trim();
-    if(!list.length && !note && !confirm("Refazer o vídeo e os dois Shorts com o mesmo roteiro?"))return;
+    if(!list.length && !note && !confirm("Refazer o vídeo e os Shorts com o mesmo roteiro?"))return;
     b.disabled=true;
     action("revise",{edits:list,note}).then(()=>{edits={};$("#note").value="";refreshRequest();notice(note?"Pedido enviado: a IA de edição está aplicando na nova versão.":"Nova versão enviada para produção.");}).catch(error=>{b.disabled=false;showError(error);});
     return;

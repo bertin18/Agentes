@@ -18,7 +18,18 @@ try:
     ZONE=ZoneInfo("America/Sao_Paulo")
 except ZoneInfoNotFoundError:
     ZONE=timezone(timedelta(hours=-3),"America/Sao_Paulo")
-NAMES = ("episodio","corte1","corte2")
+NAMES = ("episodio","corte1","corte2")  # pacote com dois Shorts (ritmos e narrado)
+MAX_SHORTS = 10
+
+
+def piece_names(spec):
+    """Peças do pacote: o episódio e um Short por índice em spec["cuts"] (corte1, corte2, ...)."""
+    return ("episodio",*("corte"+str(n+1) for n in range(len(spec.get("cuts") or []))))
+
+
+def short_word(spec):
+    count=len(spec.get("cuts") or [])
+    return {1:"um corte",2:"dois cortes"}.get(count,str(count)+" cortes")
 ACTIVE = ("uploading","scheduled","published","private","confirming")
 wake = threading.Event()
 ROOT = Path(__file__).resolve().parent
@@ -119,10 +130,15 @@ def schedule_day(now):
     return day
 
 
-def weekly_slot(week,kind,plan=None):
+def weekly_slot(week,kind,plan=None,total=None):
     """Horário da peça na semana: o padrão é sábado 10h para o episódio e terça e quinta 10h para os Shorts.
     plan vem de agenda_plan: dia (0 = sábado da semana) e hora sugeridos pelas métricas."""
-    offset,hour={"episodio":(0,10),"corte1":(3,10),"corte2":(5,10)}[kind]
+    if kind=="episodio" or kind in ("corte1","corte2") and (total or 0)<=2:
+        offset,hour={"episodio":(0,10),"corte1":(3,10),"corte2":(5,10)}[kind]
+    else:
+        # mais de dois Shorts: um por dia, de domingo a sexta às 10h; o que passar disso vai às 18h
+        n=int(kind[5:])-1
+        offset,hour=(1+n%6,10 if n<6 else 18)
     if plan and kind in plan:
         offset,hour=plan[kind]
     day=datetime.fromisoformat(week).replace(tzinfo=ZONE,hour=hour)
@@ -143,7 +159,7 @@ def agenda_plan(db, channel):
         groups["episodio" if row["kind"]=="episodio" else "short"].setdefault(key,[]).append(totals[0][0])
     plan,reasons={},[]
     names=["sábado","domingo","segunda","terça","quarta","quinta","sexta"]
-    for group,kinds in (("episodio",["episodio"]),("short",["corte1","corte2"])):
+    for group,kinds in (("episodio",["episodio"]),("short",["corte"+str(n+1) for n in range(MAX_SHORTS)])):
         found=groups[group]
         measured=sum(len(v) for v in found.values())
         label="episódio" if group=="episodio" else "Shorts"
@@ -151,7 +167,7 @@ def agenda_plan(db, channel):
             reasons.append(f"{label}: {measured} de 3 peças medidas, horário padrão")
             continue
         ranked=sorted(found.items(),key=lambda kv:-sum(kv[1])/len(kv[1]))
-        for kind,(key,views) in zip(kinds,ranked*2):
+        for kind,(key,views) in zip(kinds,ranked*len(kinds)):
             plan[kind]=key
         best=ranked[0]
         reasons.append(f"{label}: {names[best[0][0]]} às {best[0][1]}h teve a melhor média ({round(sum(best[1])/len(best[1]))} visualizações em 7 dias)")
@@ -187,7 +203,7 @@ def create_due(channel_id, now=None):
             (preview["title"],preview["novelty"],agents["coordenador"]["id"],agents["roteirista"]["id"],agents["produtor"]["id"],linked)).lastrowid
         ident=db.execute("INSERT INTO packages(channel,week,job,phase,spec) VALUES(?,?,?,'writing',?)",
                          (channel_id,week,job,dump(preview))).lastrowid
-        handoff(db,ident,"coordenador","roteirista","Planejar episódio e marcar dois trechos autônomos. "+preview["novelty"])
+        handoff(db,ident,"coordenador","roteirista",("Planejar episódio: cada pergunta vira um Short. " if profile.get("format")=="curiosidades" else "Planejar episódio e marcar dois trechos autônomos. ")+preview["novelty"])
     wake.set()
     return ident
 
@@ -268,7 +284,7 @@ def work(ident, role):
                     raise RuntimeError((folder/"render.log").read_text(encoding="utf8",errors="replace")[-650:])
         else:
             manifest=json.loads((folder/"manifest.json").read_text(encoding="utf8"))
-            if set(manifest["outputs"])!=set(NAMES) or manifest.get("specHash")!=episode.digest(spec):
+            if set(manifest["outputs"])!=set(piece_names(spec)) or manifest.get("specHash")!=episode.digest(spec):
                 raise RuntimeError("Manifesto incompleto ou de outra versão do roteiro.")
             for kind,media in manifest["outputs"].items():
                 expected=(1280,720) if kind=="episodio" else (720,1280)
@@ -287,12 +303,12 @@ def work(ident, role):
                        (next_phase,time.monotonic()-started,ident))
             if phase=="checking":
                 save_pieces(db,p,spec,manifest)
-                handoff(db,ident,role,"Você","Episódio e dois cortes verificados. Confira o pacote antes de publicar.","in_review")
+                handoff(db,ident,role,"Você","Episódio e "+short_word(spec)+" verificados. Confira o pacote antes de publicar.","in_review")
             elif phase=="writing":
                 db.execute("UPDATE packages SET spec=? WHERE id=?",(dump(spec),ident))
-                handoff(db,ident,role,"produtor","Roteiro por blocos entregue. Produzir áudio, episódio, capa e dois cortes."+context_note(spec))
+                handoff(db,ident,role,"produtor","Roteiro por blocos entregue. Produzir áudio, episódio, capa e "+short_word(spec)+"."+context_note(spec))
             else:
-                handoff(db,ident,role,"coordenador","Montagem concluída. Conferir o manifesto técnico das três peças.")
+                handoff(db,ident,role,"coordenador","Montagem concluída. Conferir o manifesto técnico das "+str(len(piece_names(spec)))+" peças.")
     except Exception as exc:
         with studio.database() as db:
             if package(db,ident)["claim"]==claim:
@@ -361,7 +377,7 @@ def save_pieces(db,p,spec,manifest):
         else:
             db.execute("""INSERT INTO pieces(package,kind,version,status,title,description,slot,media,hash,origin)
                 VALUES(?,?,?,'review',?,?,?,?,?,?)""",(p["id"],kind,p["version"],title,
-                description,weekly_slot(p["week"],kind,plan),
+                description,weekly_slot(p["week"],kind,plan,len(spec.get("cuts") or [])),
                 m["file"],m["sha256"],dump(origin)))
 
 
@@ -503,7 +519,7 @@ def action(ident,op,data):
                 spec["pedido_ia"]=note
             if not edits or note:
                 # Refaz o pacote inteiro (ganha capas, legendas e pronúncia novas).
-                affected=[k for k in ("episodio","corte1","corte2") if k in rows]
+                affected=[k for k in piece_names(spec) if k in rows]
             if any(rows[k]["status"] in ACTIVE or rows[k]["remote"] or rows[k]["session"] for k in affected):
                 raise studio.Problem("Uma das peças afetadas já está em envio ou publicada.",409)
             for kind in affected:
@@ -662,7 +678,7 @@ def render_progress(ident, version):
         elif line.startswith("Etapa: "):
             step=line[7:]
             station={"montagem":"montagem","capa":"capa","pronuncia":"checagem"}.get(step,"shorts")
-            short=step[-1] if step.startswith("shorts") else short
+            short=step[7:] if step.startswith("shorts") else short
     return station,done,total,short
 
 
@@ -697,9 +713,10 @@ def production(p, spec):
                 current={"montagem":"montagem","capa":"capa","pronuncia":"pronuncia"}.get(step,"shorts")
                 partial=0
                 detail={"montagem":"juntando as rodadas e gravando o episódio","capa":"desenhando as 3 capas",
-                        "pronuncia":"transcrevendo as falas para conferir"}.get(step,"Short "+step[-1])
-        if current=="shorts" and detail.endswith("2"):
-            partial=.5
+                        "pronuncia":"transcrevendo as falas para conferir"}.get(step,"Short "+step[7:])
+        cuts=len(spec.get("cuts") or [])
+        if current=="shorts" and cuts and detail[6:].isdigit():
+            partial=(int(detail[6:])-1)/cuts
     index=keys.index(current)
     total=sum(s[2] for s in steps)
     percent=round(100*(sum(s[2] for s in steps[:index])+steps[index][2]*partial)/total)
@@ -783,7 +800,7 @@ def factory():
         "roteiro":f"{len(blocks)} rodadas"+(" · "+spec["contexto"]["modelo"] if spec.get("contexto") else ""),
         "narracao":(f"{round(outputs['episodio']['seconds']/60,1)} min de áudio".replace(".",",") if outputs else "falas e trilha prontas"),
         "montagem":"episódio montado",
-        "shorts":"2 Shorts recortados",
+        "shorts":str(len(spec.get("cuts") or []))+" Shorts recortados",
         "capa":"capa pronta",
         "checagem":"duração, áudio, formato e pronúncia conferidos",
         "aprovacao":"aprovado por você",

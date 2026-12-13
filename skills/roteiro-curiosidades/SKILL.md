@@ -5,7 +5,7 @@ description: Escrever, revisar ou ajustar a pauta semanal do canal de explicaç�
 
 # Roteiro do canal de explicações curtas
 
-O pacote semanal tem 6 perguntas (8 com notícias ligadas). Cada pergunta é um bloco narrado que vira um Short de 30 a 40 segundos; o episódio da semana junta todas em sequência. Duas perguntas (`cuts`) são publicadas como Shorts.
+O pacote semanal tem 6 perguntas (8 com notícias ligadas). Cada pergunta é um bloco narrado que vira um Short de 30 a 40 segundos; o episódio da semana junta todas em sequência. Todas as perguntas são publicadas como Shorts (`cuts` lista todos os índices), um por dia de domingo a sexta. A fala fica entre 340 e 520 caracteres: acima de 520 a montagem recusa o Short.
 
 ## Pauta da semana
 

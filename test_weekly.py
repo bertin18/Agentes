@@ -224,6 +224,14 @@ class WeeklyTest(unittest.TestCase):
         self.assertIn("domingo às 16h",reason)
         self.assertEqual(weekly.weekly_slot("2031-02-01","episodio",plan),"2031-02-02T16:00:00-03:00")
 
+    def test_one_short_per_question_spreads_over_the_week(self):
+        spec={"cuts":list(range(6))}
+        self.assertEqual(weekly.piece_names(spec),("episodio","corte1","corte2","corte3","corte4","corte5","corte6"))
+        days=[weekly.weekly_slot("2031-02-01","corte"+str(n),None,6)[:13] for n in range(1,7)]
+        self.assertEqual(days,["2031-02-0"+str(d)+"T10" for d in range(2,8)])
+        self.assertEqual(weekly.weekly_slot("2031-02-01","episodio",None,6),"2031-02-01T10:00:00-03:00")
+        self.assertEqual(weekly.weekly_slot("2031-02-01","corte2"),"2031-02-06T10:00:00-03:00")
+
     def test_factory_follows_package_through_stations(self):
         board=weekly.factory()
         self.assertEqual(board["package"]["id"],self.pid)

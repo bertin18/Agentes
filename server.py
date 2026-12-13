@@ -704,7 +704,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control","no-store")
                 self.end_headers()
                 return
-            elif re.fullmatch(r"/pacotes/\d+/r\d+/(episodio\.mp4|corte[12]\.mp4|capa(-[123])?\.jpg|(episodio|corte[12])\.srt)",path):
+            elif re.fullmatch(r"/pacotes/\d+/r\d+/(episodio\.mp4|corte\d{1,2}\.mp4|capa(-[123])?\.jpg|(episodio|corte\d{1,2})\.srt)",path):
                 return self.send_media(DATA/path.lstrip("/"),"image/jpeg" if path.endswith(".jpg") else "text/plain; charset=utf-8" if path.endswith(".srt") else "video/mp4")
             elif re.fullmatch(r"/api/jobs/\d+/conversation", path):
                 return self.reply(conversation(int(path.split("/")[3])))

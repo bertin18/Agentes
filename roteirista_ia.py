@@ -76,10 +76,9 @@ CURIOSIDADES = {
             },
             "required": ["pilar", "serie", "pergunta", "titulo_short", "gancho", "fala", "imagem", "afirmacoes"],
             "additionalProperties": False}},
-        "cortes": {"type": "array", "items": {"type": "integer"}},
         "recomendacoes_usadas": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["titulo", "objetivo", "descricao", "perguntas", "cortes", "recomendacoes_usadas"],
+    "required": ["titulo", "objetivo", "descricao", "perguntas", "recomendacoes_usadas"],
     "additionalProperties": False,
 }
 
@@ -100,7 +99,8 @@ CHECAGEM = {
 
 # Limites do Short: a checagem do pacote aceita de 25 a 45 s e a voz fala cerca de 0,08 s por caractere.
 FALA = (380, 500)          # meta pedida ao modelo, em caracteres
-FALA_CORTE = (300, 520)    # limite duro para as perguntas que viram Shorts
+FALA_CORTE = (300, 520)    # limite duro da montagem: toda pergunta vira Short
+FALA_REVISAO = (FALA[0] - 40, FALA_CORTE[1])  # a revisão nunca aceita o que a montagem recusaria
 GANCHO_PALAVRAS = 12
 PERGUNTAS = (6, 8)
 ABERTURAS_PROIBIDAS = ("você sabia", "voce sabia", "neste vídeo", "nesse vídeo", "olá", "oi pessoal", "fala galera",
@@ -172,8 +172,8 @@ notícia, sem juízo sobre elas. Nada de marcas ou personagens de terceiros como
 ou se inscrever.
 
 Escreva também: "titulo" do episódio semanal (até 70 caracteres), "objetivo" (uma frase sobre o fio da semana),
-"descricao" do episódio para o YouTube (até 600 caracteres, sem hashtags, sem lista de links) e, em "cortes", os
-índices (começando em 0) das duas perguntas com o gancho mais forte, que serão publicadas como Shorts.""",
+"descricao" do episódio para o YouTube (até 600 caracteres, sem hashtags, sem lista de links). Todas as perguntas
+são publicadas como Shorts, uma por dia.""",
 }
 
 
@@ -292,9 +292,6 @@ def review(answer, spec):
     items = answer.get("perguntas") or []
     if not PERGUNTAS[0] <= len(items) <= PERGUNTAS[1]:
         problems.append(f"A pauta tem {len(items)} perguntas; escreva de {PERGUNTAS[0]} a {PERGUNTAS[1]}.")
-    cuts = answer.get("cortes") or []
-    if len(cuts) != 2 or len(set(cuts)) != 2 or any(type(i) is not int or not 0 <= i < len(items) for i in cuts):
-        problems.append("Em \"cortes\", indique dois índices distintos de perguntas existentes.")
     for topic in spec.get("mix", []):
         if not topic.get("atual") or spec.get("_noticias"):
             if not any(plain(i.get("pilar", "")) == plain(topic["pilar"]) for i in items):
@@ -310,7 +307,7 @@ def review(answer, spec):
             problems.append(f"{label}: a fala precisa começar exatamente pelo gancho.")
         if plain(fala).startswith(tuple(plain(a) for a in ABERTURAS_PROIBIDAS)):
             problems.append(f"{label}: troque a abertura; \"Você sabia\", \"Neste vídeo\", \"Olá\" e \"Hoje vamos\" não prendem.")
-        if not FALA[0] - 40 <= len(fala) <= FALA[1] + 40:
+        if not FALA_REVISAO[0] <= len(fala) <= FALA_REVISAO[1]:
             problems.append(f"{label}: a fala tem {len(fala)} caracteres; escreva de {FALA[0]} a {FALA[1]} para o Short ficar entre 30 e 40 segundos.")
         if re.search(r"\b(km|kg|cm|mm|m/s|km/h)\b|[%(){}\[\]#@]", fala, re.I):
             problems.append(f"{label}: a voz sintética lê mal siglas, símbolos e parênteses; escreva por extenso.")
@@ -440,9 +437,9 @@ def fix_facts(answer, spec, result):
 
 def from_curiosidades(spec, answer):
     items = answer["perguntas"]
-    cuts = answer["cortes"]
-    if not 4 <= len(items) <= 10 or len(cuts) != 2 or cuts[0] == cuts[1] or any(type(i) is not int or not 0 <= i < len(items) for i in cuts):
-        raise ValueError("A pauta de curiosidades veio com perguntas ou cortes inválidos.")
+    if not 4 <= len(items) <= 10:
+        raise ValueError("A pauta de curiosidades veio com um número inválido de perguntas.")
+    cuts = list(range(len(items)))  # cada pergunta vira um Short
     for i in cuts:
         size = len(items[i]["fala"].strip())
         if not FALA_CORTE[0] <= size <= FALA_CORTE[1]:
