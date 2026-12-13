@@ -126,6 +126,12 @@ def question(n, **extra):
             "titulo_short": f"O fenômeno {n} explicado", "gancho": hook, "fala": fala, "imagem": "Céu noturno visto de perto.",
             "afirmacoes": [{"texto": "Fato principal.", "fonte": "NASA, página de ciência"}]}
     item.update(extra)
+    if "cenas" not in extra:
+        words = item["fala"].split()
+        cut = [0, len(words)//4, len(words)//2, 3*len(words)//4, len(words)]
+        tipos = ["pergunta", "contador", "planeta", "comentario"]
+        item["cenas"] = [{"fala": " ".join(words[cut[i]:cut[i+1]]), "destaque": f"Cena {i}", "visual": {"tipo": tipos[i]}}
+                         for i in range(4)]
     return item
 
 
@@ -246,6 +252,23 @@ class CuriosidadesTest(unittest.TestCase):
         self.assertEqual(detail["spec"]["contexto"]["checagem"]["itens"][5]["status"], "confirmado")
         with self.assertRaises(SystemExit):
             importar_pauta.importar(Path(__file__).with_name("pautas") / "pauta-2026-12-19.json", "2026-12-19")
+        self.assertEqual(len(detail["spec"]["blocks"][0]["scenes"]), 6)
+        again, _ = importar_pauta.importar(Path(__file__).with_name("pautas") / "pauta-2026-12-19.json", "2026-12-19", replace=True)
+        self.assertEqual(again, pid)
+        self.assertEqual(weekly.detail(pid)["version"], 2)
+        self.assertEqual(weekly.detail(pid)["phase"], "writing")
+
+    def test_every_animation_draws_at_any_moment(self):
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            self.skipTest("Pillow só existe no ambiente de mídia")
+        import cenas
+        for kind in cenas.VISUAIS:
+            for t in (0, .3, .7, 1):
+                img = Image.new("RGB", (400, 400))
+                cenas.DRAW[kind](img, ImageDraw.Draw(img), (0, 0, 380), {}, t, t*5, "#ffd166", "#fffaf0")
+        self.assertEqual(set(cenas.DRAW), set(cenas.VISUAIS))
 
     def test_without_key_the_package_waits_instead_of_using_a_template(self):
         brief = episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")

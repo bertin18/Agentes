@@ -119,7 +119,7 @@ def plan(profile, previous, week, idea=None):
     theme=idea or choose(profile,previous)
     if profile.get("format") in ("narrado","curiosidades"):
         source=theme
-        extras=("hook","image","claims","short_title","pillar","series")
+        extras=("hook","image","claims","short_title","pillar","series","scenes")
         blocks=[{"type":"narrado","game":b["heading"],"speech":b["speech"],"pause":b.get("pause",1.5),
                  "round":i+1,**{k:b[k] for k in extras if k in b}} for i,b in enumerate(source["blocks"])]
         result={"theme":source["title"],"title":source["title"],"goal":source["goal"],"blocks":blocks,

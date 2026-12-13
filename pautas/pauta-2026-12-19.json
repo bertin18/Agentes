@@ -24,6 +24,56 @@
           "texto": "Sem rotação, dias e noites durariam cerca de seis meses cada.",
           "fonte": "Space.com, What would happen if Earth stopped spinning? (Andrew Layden)"
         }
+      ],
+      "cenas": [
+        {
+          "fala": "Se a Terra parasse de repente, tudo sairia voando para o leste.",
+          "destaque": "Tudo voando para o leste",
+          "visual": {
+            "tipo": "planeta",
+            "estado": "para"
+          }
+        },
+        {
+          "fala": "No equador, o chão gira a cerca de mil e seiscentos quilômetros por hora, e você gira junto sem perceber.",
+          "destaque": "1.600 km/h",
+          "visual": {
+            "tipo": "contador",
+            "valor": 1600,
+            "unidade": "km/h no equador"
+          }
+        },
+        {
+          "fala": "Se o planeta travasse, seu corpo continuaria nessa velocidade, como num ônibus que freia de uma vez.",
+          "destaque": "Você continua indo",
+          "visual": {
+            "tipo": "velocidade",
+            "objeto": "pessoa"
+          }
+        },
+        {
+          "fala": "O ar também: viriam ventos mais fortes que qualquer furacão.",
+          "destaque": "Ventos de 1.600 km/h",
+          "visual": {
+            "tipo": "velocidade",
+            "objeto": "ar"
+          }
+        },
+        {
+          "fala": "E o dia mudaria: cada lado ficaria uns seis meses no sol e seis no escuro.",
+          "destaque": "6 meses de sol, 6 de noite",
+          "visual": {
+            "tipo": "dia_noite"
+          }
+        },
+        {
+          "fala": "Calma, é só um cenário: nada freia a Terra assim. Você encararia seis meses de noite?",
+          "destaque": "E você?",
+          "visual": {
+            "tipo": "comentario",
+            "texto": "Você encararia seis meses de noite?"
+          }
+        }
       ]
     },
     {
@@ -32,7 +82,7 @@
       "pergunta": "Quanto tempo levaria para ir de carro até a Lua?",
       "titulo_short": "Quanto tempo levaria para ir de carro até a Lua?",
       "gancho": "De carro, a viagem até a Lua levaria mais de cinco meses.",
-      "fala": "De carro, a viagem até a Lua levaria mais de cinco meses. A Lua fica, em média, a trezentos e oitenta e quatro mil quilômetros. A cem quilômetros por hora, sem parar, são umas três mil e oitocentas horas: cerca de cento e sessenta dias ao volante. É quase dez voltas na Terra pelo equador. As missões Apollo fizeram o caminho em pouco mais de três dias. E a distância muda: entre o ponto mais perto e o mais longe são mais de quarenta mil quilômetros. Quantas playlists você levaria?",
+      "fala": "De carro, a viagem até a Lua levaria mais de cinco meses. A Lua fica, em média, a trezentos e oitenta e quatro mil quilômetros. A cem quilômetros por hora, sem parar, são umas três mil e oitocentas horas: cerca de cento e sessenta dias ao volante. É quase dez voltas na Terra pelo equador. As missões Apolo fizeram o caminho em pouco mais de três dias. E a distância muda: entre o ponto mais perto e o mais longe são mais de quarenta mil quilômetros. Quantas playlists você levaria?",
       "imagem": "Um carro antigo numa estrada que sobe em curva pelo céu noturno até uma Lua cheia enorme, faróis acesos, vista de trás do carro.",
       "afirmacoes": [
         {
@@ -54,6 +104,80 @@
         {
           "texto": "No perigeu a Lua fica a 363.104 km e no apogeu a cerca de 405.696 km, diferença de mais de 40 mil km.",
           "fonte": "Royal Museums Greenwich, How far away is the Moon?"
+        }
+      ],
+      "cenas": [
+        {
+          "fala": "De carro, a viagem até a Lua levaria mais de cinco meses.",
+          "destaque": "Mais de 5 meses",
+          "visual": {
+            "tipo": "viagem",
+            "veiculo": "carro",
+            "origem": "Terra",
+            "destino": "Lua"
+          }
+        },
+        {
+          "fala": "A Lua fica, em média, a trezentos e oitenta e quatro mil quilômetros.",
+          "destaque": "384.400 km",
+          "visual": {
+            "tipo": "contador",
+            "valor": 384400,
+            "unidade": "km até a Lua, em média"
+          }
+        },
+        {
+          "fala": "A cem quilômetros por hora, sem parar, são umas três mil e oitocentas horas: cerca de cento e sessenta dias ao volante.",
+          "destaque": "160 dias ao volante",
+          "visual": {
+            "tipo": "calendario",
+            "valor": 160
+          }
+        },
+        {
+          "fala": "É quase dez voltas na Terra pelo equador.",
+          "destaque": "Quase 10 voltas na Terra",
+          "visual": {
+            "tipo": "planeta",
+            "estado": "gira"
+          }
+        },
+        {
+          "fala": "As missões Apolo fizeram o caminho em pouco mais de três dias.",
+          "destaque": "Apolo: 3 dias",
+          "visual": {
+            "tipo": "comparacao",
+            "itens": [
+              {
+                "rotulo": "De carro",
+                "valor": 160,
+                "unidade": "dias"
+              },
+              {
+                "rotulo": "Missões Apolo",
+                "valor": 3,
+                "unidade": "dias"
+              }
+            ]
+          }
+        },
+        {
+          "fala": "E a distância muda: entre o ponto mais perto e o mais longe são mais de quarenta mil quilômetros.",
+          "destaque": "+40 mil km de diferença",
+          "visual": {
+            "tipo": "viagem",
+            "veiculo": "foguete",
+            "origem": "Terra",
+            "destino": "Lua"
+          }
+        },
+        {
+          "fala": "Quantas playlists você levaria?",
+          "destaque": "E você?",
+          "visual": {
+            "tipo": "comentario",
+            "texto": "Quantas playlists você levaria?"
+          }
         }
       ]
     },
@@ -78,6 +202,68 @@
           "texto": "A altura volta ao normal alguns meses depois do retorno à Terra.",
           "fonte": "Scientific American, Strange but True: Astronauts Get Taller in Space"
         }
+      ],
+      "cenas": [
+        {
+          "fala": "No espaço, um astronauta pode ganhar até cinco centímetros de altura.",
+          "destaque": "Até 5 cm mais alto",
+          "visual": {
+            "tipo": "corpo",
+            "estado": "estica",
+            "espaco": true
+          }
+        },
+        {
+          "fala": "Aqui na Terra, a gravidade aperta a coluna o dia todo, como uma mola sempre empurrada para baixo.",
+          "destaque": "A gravidade aperta",
+          "visual": {
+            "tipo": "mola",
+            "estado": "aperta"
+          }
+        },
+        {
+          "fala": "Em órbita, sem esse peso, as vértebras se afastam um pouco e a coluna se estica: até três por cento a mais.",
+          "destaque": "Até 3% a mais",
+          "visual": {
+            "tipo": "mola",
+            "estado": "solta"
+          }
+        },
+        {
+          "fala": "Numa pessoa de um metro e oitenta, isso dá uns cinco centímetros.",
+          "destaque": "1,80 m → 1,85 m",
+          "visual": {
+            "tipo": "comparacao",
+            "itens": [
+              {
+                "rotulo": "Na Terra",
+                "valor": 180,
+                "unidade": "cm"
+              },
+              {
+                "rotulo": "Em órbita",
+                "valor": 185,
+                "unidade": "cm"
+              }
+            ]
+          }
+        },
+        {
+          "fala": "Mas o ganho é emprestado: poucos meses depois da volta, a altura volta ao normal.",
+          "destaque": "Volta ao normal",
+          "visual": {
+            "tipo": "corpo",
+            "estado": "normal"
+          }
+        },
+        {
+          "fala": "Você trocaria cinco centímetros por um ano sem gravidade?",
+          "destaque": "E você?",
+          "visual": {
+            "tipo": "comentario",
+            "texto": "Trocaria 5 cm por um ano sem gravidade?"
+          }
+        }
       ]
     },
     {
@@ -100,6 +286,70 @@
         {
           "texto": "Os autores (OpenAI, setembro de 2025) propõem penalizar erros confiantes mais do que a incerteza.",
           "fonte": "OpenAI, Why language models hallucinate, 5 de setembro de 2025"
+        }
+      ],
+      "cenas": [
+        {
+          "fala": "A IA inventa respostas porque foi treinada para chutar.",
+          "destaque": "Treinada para chutar",
+          "visual": {
+            "tipo": "pergunta",
+            "texto": "Por que a IA inventa respostas?"
+          }
+        },
+        {
+          "fala": "Um assistente de conversa aprende prevendo a próxima palavra de textos, e texto bem escrito não vem com etiqueta de verdadeiro ou falso.",
+          "destaque": "Prevê a próxima palavra",
+          "visual": {
+            "tipo": "chat",
+            "mensagens": [
+              "Quem inventou o guarda-chuva?",
+              "Foi um inventor famoso em...",
+              "(chute bem escrito)"
+            ]
+          }
+        },
+        {
+          "fala": "Depois, nos testes, ele ganha ponto quando acerta e nada quando diz que não sabe.",
+          "destaque": "Acertou: ponto. Não sei: zero",
+          "visual": {
+            "tipo": "comparacao",
+            "itens": [
+              {
+                "rotulo": "Acertou",
+                "valor": 1,
+                "unidade": "ponto"
+              },
+              {
+                "rotulo": "\"Não sei\"",
+                "valor": 0,
+                "unidade": "ponto"
+              }
+            ]
+          }
+        },
+        {
+          "fala": "É como prova de múltipla escolha: chutar às vezes dá certo, deixar em branco sempre zera.",
+          "destaque": "Chutar compensa",
+          "visual": {
+            "tipo": "prova"
+          }
+        },
+        {
+          "fala": "Em dois mil e vinte e cinco, a OpenAI propôs punir mais o erro confiante do que a dúvida.",
+          "destaque": "Punir o erro confiante",
+          "visual": {
+            "tipo": "alerta",
+            "texto": "Erro confiante"
+          }
+        },
+        {
+          "fala": "Você confere o que a IA te responde?",
+          "destaque": "E você?",
+          "visual": {
+            "tipo": "comentario",
+            "texto": "Você confere o que a IA responde?"
+          }
         }
       ]
     },
@@ -124,6 +374,60 @@
           "texto": "A FTC alertou em março de 2023 para golpes de emergência familiar com voz clonada e recomenda ligar de volta para um número conhecido.",
           "fonte": "FTC Consumer Alert, Scammers use AI to enhance their family emergency schemes, 20 de março de 2023"
         }
+      ],
+      "cenas": [
+        {
+          "fala": "Três segundos da sua voz já bastaram para uma IA imitar você.",
+          "destaque": "3 segundos bastam",
+          "visual": {
+            "tipo": "onda",
+            "copia": false
+          }
+        },
+        {
+          "fala": "Em janeiro de dois mil e vinte e três, a Microsoft mostrou um modelo de pesquisa que copiava um timbre a partir de uma gravação de três segundos.",
+          "destaque": "Uma cópia da voz",
+          "visual": {
+            "tipo": "onda",
+            "copia": true
+          }
+        },
+        {
+          "fala": "Ele não foi liberado ao público, e com mais áudio a cópia melhora.",
+          "destaque": "Mais áudio, cópia melhor",
+          "visual": {
+            "tipo": "contador",
+            "valor": 3,
+            "unidade": "segundos de gravação"
+          }
+        },
+        {
+          "fala": "Mas o risco é real: órgãos de defesa do consumidor alertam para o golpe da voz clonada de parente pedindo dinheiro.",
+          "destaque": "Golpe da voz clonada",
+          "visual": {
+            "tipo": "alerta",
+            "texto": "Mãe, preciso de dinheiro!"
+          }
+        },
+        {
+          "fala": "A dica: desligue e ligue de volta para o número que você já conhece.",
+          "destaque": "Ligue de volta",
+          "visual": {
+            "tipo": "chat",
+            "mensagens": [
+              "Era você no áudio?",
+              "Não! Nunca te pedi nada."
+            ]
+          }
+        },
+        {
+          "fala": "Sua família tem uma palavra-código?",
+          "destaque": "E sua família?",
+          "visual": {
+            "tipo": "comentario",
+            "texto": "Vocês têm uma palavra-código?"
+          }
+        }
       ]
     },
     {
@@ -146,6 +450,51 @@
         {
           "texto": "Em português, o recurso se chama Circule para Pesquisar.",
           "fonte": "Google Brasil, blog, Circule (destaque ou rabisque) para Pesquisar no Google"
+        }
+      ],
+      "cenas": [
+        {
+          "fala": "Segure a barrinha do Android e circule qualquer coisa na tela.",
+          "destaque": "Circule para Pesquisar",
+          "visual": {
+            "tipo": "circular",
+            "objeto": "tenis"
+          }
+        },
+        {
+          "fala": "O recurso do Google se chama Circule para Pesquisar e chegou em janeiro de dois mil e vinte e quatro, primeiro nos Pixel oito e nos Galaxy S vinte e quatro.",
+          "destaque": "Desde janeiro de 2024",
+          "visual": {
+            "tipo": "pergunta",
+            "texto": "Pixel 8 e Galaxy S24 foram os primeiros"
+          }
+        },
+        {
+          "fala": "Funciona assim: você segura o botão de início ou a barrinha de navegação, a tela congela e você circula, rabisca ou toca no que quer, como um tênis num vídeo.",
+          "destaque": "Segure, congele, circule",
+          "visual": {
+            "tipo": "circular",
+            "objeto": "planta"
+          }
+        },
+        {
+          "fala": "A busca abre por cima, sem sair do aplicativo.",
+          "destaque": "Busca sem sair do app",
+          "visual": {
+            "tipo": "chat",
+            "mensagens": [
+              "Que tênis é esse?",
+              "Resultado aberto por cima do vídeo"
+            ]
+          }
+        },
+        {
+          "fala": "Qual foi a última coisa que você quis pesquisar de um vídeo?",
+          "destaque": "E você?",
+          "visual": {
+            "tipo": "comentario",
+            "texto": "O que você pesquisaria de um vídeo?"
+          }
         }
       ]
     }

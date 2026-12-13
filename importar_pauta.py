@@ -2,6 +2,10 @@
 
 Uso, com o Corte encerrado ou aberto:
     py -3 importar_pauta.py pautas/pauta-2026-12-19.json 2026-12-19
+    py -3 importar_pauta.py pautas/pauta-2026-12-19.json 2026-12-19 --substituir
+
+Com --substituir, a pauta nova troca o roteiro de um pacote dessa semana que ainda não foi enviado ao YouTube:
+o pacote ganha uma nova versão e volta para a produção (a versão anterior continua guardada).
 
 O arquivo segue o formato do roteirista ("perguntas", "titulo", "objetivo", "descricao"). O campo opcional
 "checagem" traz a checagem de fatos feita à mão, no mesmo formato do checador ("itens" com indice, status,
@@ -30,16 +34,20 @@ def channel(db):
     return ident, profile
 
 
-def importar(path, week):
+def importar(path, week, replace=False):
     answer = json.loads(Path(path).read_text(encoding="utf8"))
     checagem = answer.pop("checagem", None)
     answer.setdefault("recomendacoes_usadas", [])
     studio.setup()
     with studio.database() as db:
         ident, profile = channel(db)
-        if db.execute("SELECT 1 FROM packages WHERE channel=? AND week=?", (ident, week)).fetchone():
-            raise SystemExit(f"Já existe um pacote da semana {week} nesse canal. Apague-o no painel ou use outra data.")
-        previous = [json.loads(r[0]) for r in db.execute("SELECT spec FROM packages WHERE channel=? AND spec!='' ORDER BY id", (ident,))]
+        old = db.execute("SELECT * FROM packages WHERE channel=? AND week=?", (ident, week)).fetchone()
+        if old and not replace:
+            raise SystemExit(f"Já existe um pacote da semana {week} nesse canal. Use --substituir para trocar o roteiro dele.")
+        if old and old["claim"]:
+            raise SystemExit("O pacote dessa semana está em produção agora. Espere terminar e rode de novo.")
+        previous = [json.loads(r[0]) for r in db.execute("SELECT spec FROM packages WHERE channel=? AND spec!='' AND week!=? ORDER BY id",
+                                                         (ident, week))]
         brief = episode.brief(profile, previous, week)
         problems = roteirista_ia.review(answer, brief)
         if problems:
@@ -55,6 +63,18 @@ def importar(path, week):
                             "aviso": "Pauta escrita fora dos agentes e importada com importar_pauta.py.",
                             "checagem": {"modelo": "checagem manual", "itens": items,
                                          "aviso": "" if items else "Fatos não checados pelo checador automático."}}
+        if old:
+            pieces = list(db.execute("SELECT kind,status,remote,session FROM pieces WHERE package=?", (old["id"],)))
+            if any(r["status"] in weekly.ACTIVE or r["remote"] or r["session"] for r in pieces):
+                raise SystemExit("Uma peça desse pacote já foi enviada ao YouTube; não dá para trocar o roteiro.")
+            db.execute("UPDATE pieces SET status='adjustment',approval='' WHERE package=?", (old["id"],))
+            db.execute("""UPDATE packages SET spec=?,version=version+1,phase='writing',recoveries=0,retry_after=0,error=''
+                          WHERE id=?""", (weekly.dump(spec), old["id"]))
+            weekly.handoff(db, old["id"], "coordenador", "roteirista",
+                           f"Pauta externa substituída ({len(spec['blocks'])} perguntas). Nova versão completa.")
+            weekly.log(db, old["id"], f"Roteiro trocado por {Path(path).name} em {time.strftime('%d/%m %H:%M')}.")
+            weekly.wake.set()
+            return old["id"], len(spec["blocks"])
         agents = {role: studio.primary_agent(db, role) for role in studio.ROLES}
         for agent in agents.values():
             studio.require(agent)
@@ -72,7 +92,8 @@ def importar(path, week):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        raise SystemExit("Uso: py -3 importar_pauta.py ARQUIVO.json AAAA-MM-DD")
-    package, count = importar(sys.argv[1], sys.argv[2])
-    print(f"Pacote {package} criado com {count} perguntas. Abra Pacotes semanais no painel do Corte para acompanhar.")
+    args = [a for a in sys.argv[1:] if a != "--substituir"]
+    if len(args) != 2:
+        raise SystemExit("Uso: py -3 importar_pauta.py ARQUIVO.json AAAA-MM-DD [--substituir]")
+    package, count = importar(args[0], args[1], "--substituir" in sys.argv)
+    print(f"Pacote {package} pronto com {count} perguntas. Abra Pacotes semanais no painel do Corte para acompanhar.")

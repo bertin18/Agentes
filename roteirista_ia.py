@@ -8,6 +8,7 @@ import os
 import re
 import unicodedata
 
+import cenas
 import contexto
 import episode
 import server as studio
@@ -69,12 +70,30 @@ CURIOSIDADES = {
                 "gancho": {"type": "string"},
                 "fala": {"type": "string"},
                 "imagem": {"type": "string"},
+                "cenas": {"type": "array", "items": {
+                    "type": "object",
+                    "properties": {
+                        "fala": {"type": "string"},
+                        "destaque": {"type": "string"},
+                        "visual": {"type": "object", "properties": {
+                            "tipo": {"type": "string", "enum": list(cenas.VISUAIS)},
+                            "texto": {"type": "string"}, "estado": {"type": "string"}, "objeto": {"type": "string"},
+                            "valor": {"type": "number"}, "unidade": {"type": "string"}, "veiculo": {"type": "string"},
+                            "origem": {"type": "string"}, "destino": {"type": "string"},
+                            "itens": {"type": "array", "items": {"type": "object", "properties": {
+                                "rotulo": {"type": "string"}, "valor": {"type": "number"}, "unidade": {"type": "string"}},
+                                "required": ["rotulo", "valor"], "additionalProperties": False}},
+                            "mensagens": {"type": "array", "items": {"type": "string"}},
+                            "copia": {"type": "boolean"}, "espaco": {"type": "boolean"}},
+                            "required": ["tipo"], "additionalProperties": False},
+                    },
+                    "required": ["fala", "destaque", "visual"], "additionalProperties": False}},
                 "afirmacoes": {"type": "array", "items": {
                     "type": "object",
                     "properties": {"texto": {"type": "string"}, "fonte": {"type": "string"}},
                     "required": ["texto", "fonte"], "additionalProperties": False}},
             },
-            "required": ["pilar", "serie", "pergunta", "titulo_short", "gancho", "fala", "imagem", "afirmacoes"],
+            "required": ["pilar", "serie", "pergunta", "titulo_short", "gancho", "fala", "imagem", "cenas", "afirmacoes"],
             "additionalProperties": False}},
         "recomendacoes_usadas": {"type": "array", "items": {"type": "string"}},
     },
@@ -161,6 +180,15 @@ Para cada pergunta:
 - "imagem": a cena que aparece na tela durante a fala, até 300 caracteres, concreta o bastante para gerar ou buscar
   uma imagem (o que aparece, de que ângulo, em que luz). Sem texto escrito na imagem, sem rosto de pessoa real e sem
   logo de marca.
+- "cenas": a fala contada como uma história em 4 a 7 cenas animadas, uma ideia por cena. Em cada cena:
+  "fala" é o trecho da fala dito naquela cena (os trechos, juntos e na ordem, formam a fala inteira, sem mudar
+  nenhuma palavra); "destaque" é o texto grande na tela, até 40 caracteres, de preferência o número ou a palavra-chave
+  daquele trecho ("1.600 km/h", "6 meses no escuro"); "visual" é a animação, escolhida do catálogo abaixo, com os
+  parâmetros que fizerem sentido. A primeira cena mostra o gancho e a última a pergunta para os comentários
+  (tipo "comentario"). Varie os tipos: a mesma animação no máximo duas vezes por pergunta. Na tela, unidades
+  abreviadas e algarismos são bem-vindos (só a fala precisa vir por extenso).
+  Catálogo de animações:
+{cenas.catalog_text()}
 - "afirmacoes": cada fato, número ou explicação da fala, com a fonte de onde ele vem (instituição e página ou
   publicação: NASA, ESA, INPE, Fiocruz, um artigo, um livro-texto ou o veículo da notícia com a data). Só use fatos que
   você sabe de onde vêm; se não tiver certeza de um número, não use o número. Em cenários "e se", deixe claro na fala
@@ -311,6 +339,7 @@ def review(answer, spec):
             problems.append(f"{label}: a fala tem {len(fala)} caracteres; escreva de {FALA[0]} a {FALA[1]} para o Short ficar entre 30 e 40 segundos.")
         if re.search(r"\b(km|kg|cm|mm|m/s|km/h)\b|[%(){}\[\]#@]", fala, re.I):
             problems.append(f"{label}: a voz sintética lê mal siglas, símbolos e parênteses; escreva por extenso.")
+        problems += [f"{label}: {p}." for p in cenas.problems(fala, item.get("cenas"))]
         claims = item.get("afirmacoes") or []
         if not claims or any(not str(c.get("fonte", "")).strip() for c in claims):
             problems.append(f"{label}: liste cada fato da fala em \"afirmacoes\", cada um com a fonte.")
@@ -435,6 +464,16 @@ def fix_facts(answer, spec, result):
     return fixed
 
 
+def scenes_from(q):
+    """Cenas do roteiro no formato da montagem: trecho da fala, destaque e visual."""
+    out = []
+    for sc in q["cenas"]:
+        visual = {k: v for k, v in sc["visual"].items() if v not in (None, "", [])}
+        out.append({"speech": " ".join(str(sc["fala"]).split()), "destaque": fit(sc.get("destaque") or " ", 40, "destaque"),
+                    "visual": visual})
+    return out
+
+
 def from_curiosidades(spec, answer):
     items = answer["perguntas"]
     if not 4 <= len(items) <= 10:
@@ -450,7 +489,8 @@ def from_curiosidades(spec, answer):
                   for c in q["afirmacoes"] if str(c.get("texto", "")).strip() and str(c.get("fonte", "")).strip()][:8]
         blocks.append({"pillar": fit(q.get("pilar") or "Geral", 40, "pilar"), "series": fit(q.get("serie") or "Geral", 40, "série"), "heading": fit(q["pergunta"], 90, "pergunta"), "speech": fit(q["fala"], 900, "fala"),
                        "hook": fit(q["gancho"], 120, "gancho"), "image": fit(q["imagem"], 300, "imagem"),
-                       "short_title": fit(q["titulo_short"], 90, "título do Short"), "claims": claims, "pause": 1.0})
+                       "short_title": fit(q["titulo_short"], 90, "título do Short"), "claims": claims, "pause": 1.0,
+                       **({"scenes": scenes_from(q)} if not cenas.problems(q["fala"].strip(), q.get("cenas")) else {})})
     source = {"title": fit(answer["titulo"], 100, "título"), "goal": fit(answer["objetivo"], 280, "objetivo"),
               "description": fit(answer["descricao"], 900, "descrição"), "mix_topics": spec.get("mix_topics", []),
               "reference": fit("; ".join(dict.fromkeys(c["source"] for b in blocks for c in b["claims"])) or "Sem fontes.", 900, "referência"),
