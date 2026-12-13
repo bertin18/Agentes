@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 .env
 *.key
+
+# aprendiz: vídeos baixados, frames, SQLite e ambiente virtual ficam só na máquina
+aprendiz/dados/
+aprendiz/urls.txt
+aprendiz/candidatos.txt
+.venv/

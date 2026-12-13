@@ -46,6 +46,10 @@ A pasta **dados** guarda a base SQLite, as fotos e os vídeos. Faça uma cópia 
 Execute `python -B -m unittest -v` para verificar a migração, as permissões e o fluxo de vídeo em bases temporárias.
 
 
+## Aprendiz: padrões de vídeos virais
+
+A pasta `aprendiz/` traz a ferramenta que analisa vídeos em alta do TikTok e gera uma ficha por vídeo (gancho, estrutura, ritmo de cortes, texto na tela). Ela tem instalação própria, descrita em `aprendiz/README.md`. Quando existe `aprendiz/dados/aprendiz.sqlite`, o roteirista recebe junto com os relatórios do Paperclip um resumo dos padrões de estrutura dos vídeos mais vistos e registra a fonte "Padrões de vídeos virais (aprendiz)" na pauta. Para apontar para outro banco, use a variável `CORTE_APRENDIZ_DB`.
+
 ## Equipe de crescimento no Paperclip
 
 O arquivo `equipe_paperclip.py` cria no Paperclip, dentro da empresa do Corte, duas equipes que trabalham por tarefas e rotinas:
