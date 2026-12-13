@@ -132,6 +132,8 @@ Como os agentes trabalham nesse formato:
 
 Esse formato não tem molde local: sem a chave da Anthropic, o pacote fica em erro com nova tentativa em vez de publicar um roteiro sem fato checado. Custo estimado com o Opus 5.5: de US$ 0,60 a US$ 1,50 por pacote, conforme quantas buscas e correções forem necessárias. `CORTE_CHECAGEM=0` desliga a checagem de fatos.
 
+Para produzir uma pauta escrita fora dos agentes (por exemplo, quando a chave da Anthropic não está disponível), salve-a no formato do roteirista, como em `pautas/pauta-2026-12-19.json`, e execute `py -3 importar_pauta.py pautas/pauta-2026-12-19.json 2026-12-19` com o Corte aberto. A pauta passa pela mesma revisão de qualidade e entra direto na fila do produtor. O campo opcional `checagem` traz a checagem de fatos feita à mão e aparece em **Checagem de fatos**. Se ainda não houver um canal de explicações curtas, o importador cria um desligado da pauta automática; ligue-o em **Configurações** quando a chave estiver configurada.
+
 Ainda não existe imagem por cena: a tela mostra o pilar e a pergunta. A descrição da cena (`image`) já sai em cada pergunta para quando houver um serviço de imagens.
 
 Os agentes do Paperclip criados antes desta versão continuam com as instruções antigas. Para usar as novas (analista comparando ganchos e pilares, pesquisa com ranking por pilar), apague a equipe no Paperclip e rode `py -3 equipe_paperclip.py criar` de novo, ou copie o texto novo de `equipe_paperclip.py` para o AGENTS.md de cada agente.

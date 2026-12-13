@@ -235,6 +235,18 @@ class CuriosidadesTest(unittest.TestCase):
             else:
                 self.assertEqual(len(roteirista_ia.from_curiosidades(brief, long)["cuts"]), 7)
 
+    def test_external_pauta_is_imported_with_one_short_per_question(self):
+        import importar_pauta, weekly
+        pid, count = importar_pauta.importar(Path(__file__).with_name("pautas") / "pauta-2026-12-19.json", "2026-12-19")
+        self.assertEqual(count, 6)
+        weekly.work(pid, "roteirista")
+        detail = weekly.detail(pid)
+        self.assertEqual(detail["phase"], "rendering")
+        self.assertEqual(detail["spec"]["cuts"], list(range(6)))
+        self.assertEqual(detail["spec"]["contexto"]["checagem"]["itens"][5]["status"], "confirmado")
+        with self.assertRaises(SystemExit):
+            importar_pauta.importar(Path(__file__).with_name("pautas") / "pauta-2026-12-19.json", "2026-12-19")
+
     def test_without_key_the_package_waits_instead_of_using_a_template(self):
         brief = episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")
         with patch.object(roteirista_ia, "client", side_effect=roteirista_ia.Unavailable("sem chave")):
