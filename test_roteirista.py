@@ -122,7 +122,7 @@ TOPICS = ["a Lua sumisse", "a gente boceja", "pesa uma nuvem", "o celular sabe o
 def question(n, **extra):
     hook = f"Pergunta número {n} vai te surpreender agora."
     fala = hook + " " + ("Explicação curta com comparação do dia a dia e uma virada no fim. " * 6)[:400] + " E você, sabia disso?"
-    item = {"pilar": ["Ciência", "Tecnologia e IA", "Notícias globais"][n % 3], "pergunta": f"O que explica quando {TOPICS[n]}?",
+    item = {"pilar": ["Ciência", "Tecnologia e IA"][n % 2], "serie": "Como funciona", "pergunta": f"O que explica quando {TOPICS[n]}?",
             "titulo_short": f"O fenômeno {n} explicado", "gancho": hook, "fala": fala, "imagem": "Céu noturno visto de perto.",
             "afirmacoes": [{"texto": "Fato principal.", "fonte": "NASA, página de ciência"}]}
     item.update(extra)
@@ -130,7 +130,7 @@ def question(n, **extra):
 
 
 CURIOSO = {"titulo": "Explicações da semana", "objetivo": "Três pilares em perguntas curtas", "descricao": "Sete perguntas.",
-           "perguntas": [question(n) for n in range(7)], "cortes": [0, 3], "recomendacoes_usadas": []}
+           "perguntas": [question(n) for n in range(6)] + [question(6, pilar="Notícias globais")], "cortes": [0, 3], "recomendacoes_usadas": []}
 
 
 class Queue:
@@ -159,25 +159,29 @@ class CuriosidadesTest(unittest.TestCase):
         self.addCleanup(override.stop)
         server.setup()
 
-    def run_plan(self, answers, previous=()):
+    def run_plan(self, answers, previous=(), news=False):
         queue = Queue(answers)
         module = types.ModuleType("anthropic")
         for name in ("AuthenticationError", "APIConnectionError", "APIStatusError"):
             setattr(module, name, type(name, (Exception,), {}))
         module.Anthropic = lambda **kw: types.SimpleNamespace(beta=types.SimpleNamespace(messages=queue))
-        brief = episode.brief(dict(episode.CURIOSIDADES), list(previous), "2030-05-04")
-        with patch.dict(sys.modules, {"anthropic": module}), patch.dict(roteirista_ia.os.environ, {"ANTHROPIC_API_KEY": "x"}):
+        env = {"ANTHROPIC_API_KEY": "x", "CORTE_NOTICIAS": "1" if news else "0"}
+        with patch.dict(sys.modules, {"anthropic": module}), patch.dict(roteirista_ia.os.environ, env):
+            brief = episode.brief(dict(episode.CURIOSIDADES), list(previous), "2030-05-04")
             return roteirista_ia.plan(brief), queue
 
-    def test_brief_rotates_topics_in_three_pillars(self):
+    def test_brief_rotates_topics_and_news_starts_off(self):
         first = episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")
-        self.assertEqual([t["pilar"] for t in first["mix"]], ["Ciência", "Tecnologia e IA", "Notícias globais"])
+        self.assertEqual([t["pilar"] for t in first["mix"]], ["Ciência", "Tecnologia e IA"])
+        self.assertIn("Mito ou verdade", first["mix"][0]["series"])
+        with patch.dict(roteirista_ia.os.environ, {"CORTE_NOTICIAS": "1"}):
+            self.assertEqual(len(episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")["mix"]), 3)
         second = episode.brief(dict(episode.CURIOSIDADES), [{"theme": "x", "mix_topics": first["mix_topics"]}], "2030-05-11")
         self.assertFalse(set(first["mix_topics"]) & set(second["mix_topics"]))
 
     def test_plan_with_news_check_and_shorts(self):
         check = {"itens": [{"indice": n, "status": "confirmado", "nota": "ok", "links": ["https://nasa.gov"]} for n in range(7)]}
-        result, queue = self.run_plan(["1. Notícia real da semana (NASA, 2030-05-01)", CURIOSO, check])
+        result, queue = self.run_plan(["1. Notícia real da semana (NASA, 2030-05-01)", CURIOSO, check], news=True)
         self.assertEqual(len(queue.calls), 3)
         self.assertIn("web_search", json.dumps(queue.calls[0]["tools"]))
         self.assertIn("Notícia real da semana", queue.calls[1]["messages"][0]["content"])
@@ -185,6 +189,8 @@ class CuriosidadesTest(unittest.TestCase):
         self.assertEqual(len(result["blocks"]), 7)
         self.assertEqual(result["blocks"][0]["type"], "narrado")
         self.assertEqual(result["blocks"][0]["claims"][0]["source"], "NASA, página de ciência")
+        self.assertEqual(result["blocks"][1]["pillar"], "Tecnologia e IA")
+        self.assertEqual(result["blocks"][1]["series"], "Como funciona")
         self.assertEqual(len(result["mix_topics"]), 3)
         self.assertEqual(result["contexto"]["checagem"]["itens"][0]["status"], "confirmado")
         self.assertNotIn("qualidade", result["contexto"])
@@ -192,7 +198,7 @@ class CuriosidadesTest(unittest.TestCase):
     def test_quality_review_asks_for_one_fix(self):
         bad = {**CURIOSO, "perguntas": [question(0, gancho="Você sabia que isto tem muitas palavras demais para um gancho bom?")] + CURIOSO["perguntas"][1:]}
         check = {"itens": []}
-        result, queue = self.run_plan(["", bad, CURIOSO, check])
+        result, queue = self.run_plan(["", bad, CURIOSO, check], news=True)
         self.assertEqual(len(queue.calls), 4)
         fix = queue.calls[2]["messages"][-1]["content"]
         self.assertIn("gancho", fix)
@@ -204,8 +210,9 @@ class CuriosidadesTest(unittest.TestCase):
         wrong = {"itens": [{"indice": 2, "status": "errado", "nota": "O número certo é outro.", "links": []}]}
         fixed = {**CURIOSO, "titulo": "Semana corrigida"}
         ok = {"itens": [{"indice": n, "status": "confirmado", "nota": "ok", "links": []} for n in range(7)]}
-        result, queue = self.run_plan(["noticias", CURIOSO, wrong, fixed, ok])
-        self.assertIn("O número certo é outro.", queue.calls[3]["messages"][-1]["content"])
+        result, queue = self.run_plan([CURIOSO, wrong, fixed, ok])
+        self.assertNotIn("tools", queue.calls[0])
+        self.assertIn("O número certo é outro.", queue.calls[2]["messages"][-1]["content"])
         self.assertEqual(result["title"], "Semana corrigida")
         self.assertTrue(result["contexto"]["checagem"]["corrigida"])
 

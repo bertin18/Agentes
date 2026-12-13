@@ -31,12 +31,13 @@ OPENING = "Olá! Hoje a música é "
 REFRAIN = ["Vem dançar com a gente!", "Todo mundo no ritmo!", "Que música bonita!"]
 
 # Canal de explicações curtas: uma pergunta por Short e um episódio semanal que junta as perguntas da semana.
-# Três pilares por semana: ciência, tecnologia e IA, e notícias globais explicadas.
+# Pilares por semana: ciência e tecnologia e IA (notícias globais entram depois, ver PILLARS).
 CURIOSIDADES = {"name": "Explica Rápido", "niche": "Ciência, tecnologia e IA, e notícias do mundo explicadas",
                 "audience": "Adolescentes e adultos curiosos", "language": "pt-BR", "voice": "pt_BR-cadu-medium",
                 "kids": False, "identity": "Uma pergunta concreta por vídeo, resposta visual e fato checado",
                 "cadence": "semanal", "timezone": "America/Sao_Paulo", "format": "curiosidades"}
-# pilar, perguntas por semana, temas em rodízio (nome, o que abrange), precisa de notícias recentes
+# pilar, perguntas por semana, temas em rodízio (nome, o que abrange), precisa de notícias recentes, séries fixas
+# Notícias globais começam desligadas (decisão do dono): ligue com CORTE_NOTICIAS=1 quando houver pauta diária.
 PILLARS = [
     ("Ciência", 3, [
         ("Espaço", "planetas, estrelas, Lua, astronautas e o que aconteceria no espaço"),
@@ -45,18 +46,23 @@ PILLARS = [
         ("Planeta Terra", "clima, oceanos, vulcões, terremotos e fenômenos naturais"),
         ("Física do dia a dia", "por que objetos e fenômenos comuns funcionam como funcionam"),
         ("Animais", "habilidades, recordes e comportamentos estranhos de animais reais"),
-    ], False),
-    ("Tecnologia e IA", 2, [
+    ], False, ["E se…", "Por que o corpo…", "Escala", "Mito ou verdade"]),
+    ("Tecnologia e IA", 3, [
         ("Inteligência artificial", "como a IA funciona, o que ela consegue e não consegue fazer, mitos comuns"),
         ("Como funciona", "aparelhos e serviços do dia a dia: celular, internet, GPS, baterias, chips"),
         ("Futuro próximo", "tecnologias em teste ou chegando: robôs, energia, foguetes, carros autônomos"),
-    ], False),
+    ], False, ["Recurso escondido", "Como funciona", "Verdade ou golpe"]),
     ("Notícias globais", 2, [
         ("Notícia da semana explicada", "um fato importante dos últimos 7 dias no mundo, com contexto e sem opinião"),
         ("Ciência e tecnologia na notícia", "uma descoberta, lançamento ou decisão recente explicada em termos simples"),
-    ], True),
+    ], True, ["A notícia em 40 segundos"]),
 ]
-CATEGORIES = [t for _, _, topics, _ in PILLARS for t in topics]
+CATEGORIES = [t for _, _, topics, _, _ in PILLARS for t in topics]
+
+
+def news_enabled():
+    import os
+    return os.environ.get("CORTE_NOTICIAS") == "1"
 
 def digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -67,10 +73,12 @@ def mix(previous):
     used=[t for item in previous for t in (item.get("mix_topics") or [])]
     last=set((previous[-1].get("mix_topics") or []) if previous else [])
     result=[]
-    for pillar,count,topics,fresh in PILLARS:
+    for pillar,count,topics,fresh,series in PILLARS:
+        if fresh and not news_enabled():
+            continue
         choices=[t for t in topics if t[0] not in last] or topics
         name,scope=min(choices,key=lambda t:(used.count(t[0]),topics.index(t)))
-        result.append({"pilar":pillar,"tema":name,"abrange":scope,"perguntas":count,"atual":fresh})
+        result.append({"pilar":pillar,"tema":name,"abrange":scope,"perguntas":count,"atual":fresh,"series":series})
     return result
 
 
@@ -111,7 +119,7 @@ def plan(profile, previous, week, idea=None):
     theme=idea or choose(profile,previous)
     if profile.get("format") in ("narrado","curiosidades"):
         source=theme
-        extras=("hook","image","claims","short_title")
+        extras=("hook","image","claims","short_title","pillar","series")
         blocks=[{"type":"narrado","game":b["heading"],"speech":b["speech"],"pause":b.get("pause",1.5),
                  "round":i+1,**{k:b[k] for k in extras if k in b}} for i,b in enumerate(source["blocks"])]
         result={"theme":source["title"],"title":source["title"],"goal":source["goal"],"blocks":blocks,

@@ -63,6 +63,7 @@ CURIOSIDADES = {
             "type": "object",
             "properties": {
                 "pilar": {"type": "string"},
+                "serie": {"type": "string"},
                 "pergunta": {"type": "string"},
                 "titulo_short": {"type": "string"},
                 "gancho": {"type": "string"},
@@ -73,7 +74,7 @@ CURIOSIDADES = {
                     "properties": {"texto": {"type": "string"}, "fonte": {"type": "string"}},
                     "required": ["texto", "fonte"], "additionalProperties": False}},
             },
-            "required": ["pilar", "pergunta", "titulo_short", "gancho", "fala", "imagem", "afirmacoes"],
+            "required": ["pilar", "serie", "pergunta", "titulo_short", "gancho", "fala", "imagem", "afirmacoes"],
             "additionalProperties": False}},
         "cortes": {"type": "array", "items": {"type": "integer"}},
         "recomendacoes_usadas": {"type": "array", "items": {"type": "string"}},
@@ -127,21 +128,29 @@ Em "mix_da_semana" vêm os pilares, o tema de cada um e quantas perguntas escrev
 {PERGUNTAS[0]} a {PERGUNTAS[1]}). Escolha perguntas concretas e visuais, que alguém digitaria na busca ou mandaria
 para um amigo: "E se a Lua sumisse?", "Por que a gente boceja?", "Como o ChatGPT escolhe a próxima palavra?".
 Nada de pergunta vaga ("Os mistérios do universo") nem de assunto já usado (lista em "perguntas_ja_usadas").
-Varie o tipo: misture "por que", "e se", "quanto", "como" e "o que muda".
+Cada pilar tem séries fixas (em "series"): encaixe cada pergunta numa série e varie as séries dentro do pilar.
+Ciência: "E se…" (cenário hipotético), "Por que o corpo…" (como o corpo funciona), "Escala" (tamanhos, distâncias e
+tempos comparados a coisas do dia a dia), "Mito ou verdade" (uma crença comum conferida). Tecnologia e IA: "Recurso
+escondido" (uma função útil que pouca gente usa), "Como funciona" (o que acontece por dentro), "Verdade ou golpe"
+(uma promessa ou boato de tecnologia conferido).
 
 Pilar de notícias: use somente fatos de "noticias_recentes", que foram pesquisadas na web nesta semana, e cite a
 fonte e a data de lá. Explique o contexto em termos simples ("o que aconteceu, por que importa, o que vem
 depois"), sem opinião, sem tomar partido e sem prever resultado. Evite notícias centradas em mortes, violência ou
 eleições. Se "noticias_recentes" estiver vazio, escreva as perguntas desse pilar sobre ciência ou tecnologia.
 Pilar de tecnologia e IA: explique como funciona e o que é exagero; nada de recomendar produto, ação ou investimento.
+Tecnologia muda rápido: diga na fala de quando é a informação ("em 2026", "na versão atual") e registre a data na
+fonte. Marcas e aplicativos só aparecem citados pelo nome, nunca com logo ou como se o canal falasse por eles.
 
 Para cada pergunta:
 - "pilar": o nome do pilar, igual ao de "mix_da_semana".
+- "serie": o nome da série, igual a uma das "series" do pilar.
 - "pergunta": a pergunta em si, até 90 caracteres.
 - "titulo_short": título do Short no YouTube, até 90 caracteres, com a curiosidade em primeiro plano. Sem caixa alta
   gritada, sem emoji e sem prometer o que a fala não entrega.
 - "gancho": a primeira frase da fala, até {GANCHO_PALAVRAS} palavras. Precisa prender em 2 segundos: a pergunta dita de
-  um jeito provocador ou o fato mais surpreendente da resposta. Proibido começar com "Você sabia", "Neste vídeo",
+  um jeito provocador ou, de preferência, o número ou a consequência mais surpreendente primeiro ("Sem a Lua, o
+  dia teria seis horas."). Proibido começar com "Você sabia", "Neste vídeo",
   "Olá" ou "Hoje vamos".
 - "fala": o texto completo narrado, de {FALA[0]} a {FALA[1]} caracteres, começando exatamente pelo gancho. Depois do
   gancho, responda em dois ou três passos com uma imagem concreta e uma comparação com algo do dia a dia
@@ -150,7 +159,8 @@ Para cada pergunta:
   A fala é lida por voz sintética: escreva unidades por extenso ("quilômetros", não "km"), evite siglas, símbolos,
   parênteses e listas, e escreva números grandes de forma falada ("cerca de trezentos mil quilômetros").
 - "imagem": a cena que aparece na tela durante a fala, até 300 caracteres, concreta o bastante para gerar ou buscar
-  uma imagem (o que aparece, de que ângulo, em que luz). Sem texto escrito na imagem e sem rosto de pessoa real.
+  uma imagem (o que aparece, de que ângulo, em que luz). Sem texto escrito na imagem, sem rosto de pessoa real e sem
+  logo de marca.
 - "afirmacoes": cada fato, número ou explicação da fala, com a fonte de onde ele vem (instituição e página ou
   publicação: NASA, ESA, INPE, Fiocruz, um artigo, um livro-texto ou o veículo da notícia com a data). Só use fatos que
   você sabe de onde vêm; se não tiver certeza de um número, não use o número. Em cenários "e se", deixe claro na fala
@@ -204,7 +214,8 @@ def ask(fmt, spec, ctx):
     if spec.get("pedidos"):
         data["pedidos_do_dono"] = spec["pedidos"]
     if fmt == "curiosidades":
-        data["mix_da_semana"] = [{k: t[k] for k in ("pilar", "tema", "abrange", "perguntas")} for t in spec.get("mix", [])]
+        data["mix_da_semana"] = [{k: t[k] for k in ("pilar", "tema", "abrange", "perguntas", "series") if k in t}
+                                 for t in spec.get("mix", [])]
         data["perguntas_ja_usadas"] = used_questions(spec)[-80:]
         if any(t.get("atual") for t in spec.get("mix", [])):
             data["noticias_recentes"] = spec.get("_noticias", "")
@@ -440,7 +451,7 @@ def from_curiosidades(spec, answer):
     for q in items:
         claims = [{"text": fit(c["texto"], 300, "afirmação"), "source": fit(c["fonte"], 300, "fonte")}
                   for c in q["afirmacoes"] if str(c.get("texto", "")).strip() and str(c.get("fonte", "")).strip()][:8]
-        blocks.append({"pillar": fit(q.get("pilar") or "Geral", 40, "pilar"), "heading": fit(q["pergunta"], 90, "pergunta"), "speech": fit(q["fala"], 900, "fala"),
+        blocks.append({"pillar": fit(q.get("pilar") or "Geral", 40, "pilar"), "series": fit(q.get("serie") or "Geral", 40, "série"), "heading": fit(q["pergunta"], 90, "pergunta"), "speech": fit(q["fala"], 900, "fala"),
                        "hook": fit(q["gancho"], 120, "gancho"), "image": fit(q["imagem"], 300, "imagem"),
                        "short_title": fit(q["titulo_short"], 90, "título do Short"), "claims": claims, "pause": 1.0})
     source = {"title": fit(answer["titulo"], 100, "título"), "goal": fit(answer["objetivo"], 280, "objetivo"),

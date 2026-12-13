@@ -96,7 +96,7 @@ class WeeklyTest(unittest.TestCase):
         self.assertEqual(profile["format"],"curiosidades")
         self.assertFalse(profile["kids"])
         ident=weekly.create_due(channel,self.now)
-        self.assertEqual(len(weekly.detail(ident)["spec"]["mix"]),3)
+        self.assertEqual([t["pilar"] for t in weekly.detail(ident)["spec"]["mix"]],["Ciência","Tecnologia e IA"])
         weekly.work(ident,"roteirista")
         detail=weekly.detail(ident)
         self.assertEqual(detail["phase"],"failed_writing")

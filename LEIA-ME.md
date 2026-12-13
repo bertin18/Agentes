@@ -117,12 +117,14 @@ Sem pacote ou sem chave, a pauta sai do molde local e o painel mostra o aviso. P
 
 ## Canal de explicações curtas (ciência, tecnologia e IA, notícias)
 
-Em **Pacotes semanais > Configurações**, escolha o formato **Explicações curtas** num perfil novo ou no atual. O pacote da semana tem de 6 a 8 perguntas, cada uma um Short de 30 a 40 segundos, e um episódio que junta todas. Os temas giram por pilar: 3 perguntas de ciência, 2 de tecnologia e IA e 2 de notícias globais da semana.
+Em **Pacotes semanais > Configurações**, escolha o formato **Explicações curtas** num perfil novo ou no atual. O pacote da semana tem 6 perguntas, cada uma um Short de 30 a 40 segundos, e um episódio que junta todas. Os temas giram por pilar: 3 perguntas de ciência e 3 de tecnologia e IA. Cada pergunta entra numa série fixa: em ciência, "E se…", "Por que o corpo…", "Escala" e "Mito ou verdade"; em tecnologia, "Recurso escondido", "Como funciona" e "Verdade ou golpe".
+
+O pilar de notícias globais já está pronto, mas começa desligado. Para ligar, defina `CORTE_NOTICIAS=1`: o pacote passa a ter 2 perguntas de notícias da semana.
 
 Como os agentes trabalham nesse formato:
 
-1. **Pesquisa de notícias**: o roteirista busca na web as notícias dos últimos 7 dias antes de escrever. As perguntas de notícia só usam o que essa pesquisa trouxe.
-2. **Roteiro**: o Claude escreve pergunta, gancho de até 12 palavras, fala de 380 a 500 caracteres, título do Short, a cena que aparece na tela e a fonte de cada fato. Ele recebe as perguntas das semanas anteriores para não repetir.
+1. **Pesquisa de notícias** (só com `CORTE_NOTICIAS=1`): o roteirista busca na web as notícias dos últimos 7 dias antes de escrever. As perguntas de notícia só usam o que essa pesquisa trouxe.
+2. **Roteiro**: o Claude escreve pergunta, série, gancho de até 12 palavras (de preferência com o número ou a consequência primeiro), fala de 380 a 500 caracteres, título do Short, a cena que aparece na tela e a fonte de cada fato. Ele recebe as perguntas das semanas anteriores para não repetir.
 3. **Revisão de qualidade**: o estúdio confere gancho, tamanho da fala, aberturas proibidas ("Você sabia", "Neste vídeo"), siglas que a voz lê mal, fontes e perguntas repetidas. O que falhar volta uma vez para o roteirista.
 4. **Checagem de fatos**: uma segunda chamada ao Claude, com busca na web, marca cada pergunta como confirmada, duvidosa ou errada. O que vier errado é reescrito uma vez e checado de novo. Veja o resultado em **Checagem de fatos** no pacote e, por pergunta, em **Roteiro por rodada**.
 5. **Título e descrição**: cada Short sai com o próprio título e as fontes na descrição.
