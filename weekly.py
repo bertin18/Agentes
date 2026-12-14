@@ -31,6 +31,9 @@ def short_word(spec):
     count=len(spec.get("cuts") or [])
     return {1:"um corte",2:"dois cortes"}.get(count,str(count)+" cortes")
 ACTIVE = ("uploading","scheduled","published","private","confirming")
+# Postagem manual: o dono aprova aqui e posta nos Studios. Nada disso passa pela API do YouTube.
+PLATFORMS = ("youtube","tiktok")
+MANUAL = ("manual","manual_posted")
 wake = threading.Event()
 ROOT = Path(__file__).resolve().parent
 
@@ -55,7 +58,7 @@ def install(db):
     ]
     for statement in definitions:
         db.execute(statement)
-    studio.add_columns(db,"pieces",{"final_attempt":"INTEGER DEFAULT 0"})
+    studio.add_columns(db,"pieces",{"final_attempt":"INTEGER DEFAULT 0","manual":"TEXT DEFAULT '{}'"})
     studio.add_columns(db,"packages",{"recoveries":"INTEGER DEFAULT 0","last_dispatch":"INTEGER DEFAULT 0",
                                      "retry_after":"INTEGER DEFAULT 0"})
     db.execute("INSERT OR IGNORE INTO channels(id,profile) VALUES(1,?)",(dump(episode.CHANNEL),))
@@ -420,9 +423,10 @@ def detail(ident):
         spec=json.loads(p["spec"])
         channel=dict(db.execute("SELECT * FROM channels WHERE id=?",(p["channel"],)).fetchone())
         items=[]
-        for row in db.execute("""SELECT kind,version,status,title,description,slot,hash,origin,remote,error,metrics
+        for row in db.execute("""SELECT kind,version,status,title,description,slot,hash,origin,remote,error,metrics,manual
                                FROM pieces WHERE package=? ORDER BY kind DESC""",(ident,)):
-            items.append({**dict(row),"origin":json.loads(row["origin"]),"metrics":json.loads(row["metrics"])})
+            items.append({**dict(row),"origin":json.loads(row["origin"]),"metrics":json.loads(row["metrics"]),
+                          "manual":json.loads(row["manual"] or "{}")})
         logrows=[dict(x) for x in db.execute("SELECT stamp,detail FROM package_history WHERE package=? ORDER BY id DESC",(ident,))]
         requests=[dict(x) for x in db.execute("SELECT version,stamp,block,body FROM package_requests WHERE package=? ORDER BY id DESC",(ident,))]
         agenda=agenda_plan(db,p["channel"])[1]
@@ -432,6 +436,15 @@ def detail(ident):
             "channel":channel,"items":items,"history":logrows,"requests":requests,"agenda":agenda,"elapsed":p["elapsed"],"review_seconds":p["review_seconds"],
             "sync":(sync[0] or "Aguardando sincronização com o Paperclip.") if sync else "",
             "manifest":json.loads(path.read_text(encoding="utf8")) if path.exists() else {}}
+
+
+def posted_any(row):
+    """True quando a peça já foi marcada como postada em alguma plataforma."""
+    return any(json.loads(row["manual"] or "{}").get("platforms",{}).values())
+
+
+def manual_status(platforms):
+    return "manual_posted" if platforms and all(platforms.values()) else "manual"
 
 
 def action(ident,op,data):
@@ -464,7 +477,9 @@ def action(ident,op,data):
             covers=manifest.get("covers") or []
             if type(choice) is not int or not 1<=choice<=len(covers):
                 raise studio.Problem("Escolha uma das capas.")
-            ep=db.execute("SELECT status,remote,session FROM pieces WHERE package=? AND kind='episodio'",(ident,)).fetchone()
+            ep=db.execute("SELECT status,remote,session,manual FROM pieces WHERE package=? AND kind='episodio'",(ident,)).fetchone()
+            if ep and posted_any(ep):
+                raise studio.Problem("O episódio já foi postado. A capa não muda mais.",409)
             if ep and (ep["status"] in ACTIVE or ep["status"]=="approved" or ep["remote"] or ep["session"]):
                 raise studio.Problem("O episódio já foi aprovado para envio. Mantenha em espera para trocar a capa.",409)
             source=folder/covers[choice-1]["file"]
@@ -520,10 +535,10 @@ def action(ident,op,data):
             if not edits or note:
                 # Refaz o pacote inteiro (ganha capas, legendas e pronúncia novas).
                 affected=[k for k in piece_names(spec) if k in rows]
-            if any(rows[k]["status"] in ACTIVE or rows[k]["remote"] or rows[k]["session"] for k in affected):
+            if any(rows[k]["status"] in ACTIVE or rows[k]["remote"] or rows[k]["session"] or posted_any(rows[k]) for k in affected):
                 raise studio.Problem("Uma das peças afetadas já está em envio ou publicada.",409)
             for kind in affected:
-                db.execute("UPDATE pieces SET status='adjustment',approval='' WHERE package=? AND kind=?",(ident,kind))
+                db.execute("UPDATE pieces SET status='adjustment',approval='',manual='{}' WHERE package=? AND kind=?",(ident,kind))
             db.execute("UPDATE packages SET spec=?,version=version+1,phase='writing',recoveries=0,retry_after=0,error='' WHERE id=?",(dump(spec),ident))
             stamp=int(time.time())
             if note:
@@ -548,11 +563,11 @@ def action(ident,op,data):
                 if not isinstance(choice,dict) or choice.get("kind") not in rows:
                     raise studio.Problem("Peça inválida.")
                 old=rows[choice["kind"]]
-                if old["hash"]!=choice.get("hash") or old["status"] not in ("review","held","private","approved") or old["session"] and not old["remote"]:
+                if old["hash"]!=choice.get("hash") or old["status"] not in ("review","held","private","approved","manual") or posted_any(old) or old["session"] and not old["remote"]:
                     raise studio.Problem("A peça mudou ou está em envio.",409)
                 if choice.get("hold"):
                     if old["status"]!="private":
-                        db.execute("UPDATE pieces SET status='held',approval='' WHERE package=? AND kind=?",(ident,old["kind"]))
+                        db.execute("UPDATE pieces SET status='held',approval='',manual='{}' WHERE package=? AND kind=?",(ident,old["kind"]))
                     continue
                 if not channel["destination"] or data.get("destination")!=channel["destination"]:
                     raise studio.Problem("Conecte e confira o canal do YouTube antes de aprovar.",409)
@@ -571,11 +586,55 @@ def action(ident,op,data):
                 if old["kind"]=="episodio":
                     manifest=directory(ident,old["version"])/"manifest.json"
                     proof["coverHash"]=json.loads(manifest.read_text(encoding="utf8"))["coverHash"]
-                db.execute("""UPDATE pieces SET title=?,description=?,slot=?,status='approved',approval=?,error='',retry_at=0
+                db.execute("""UPDATE pieces SET title=?,description=?,slot=?,status='approved',approval=?,error='',retry_at=0,manual='{}'
                               WHERE package=? AND kind=?""",(title,desc,slot.isoformat(),dump(proof),ident,old["kind"]))
             seconds=max(0,min(int(data.get("review_seconds",0)),7200))
             db.execute("UPDATE packages SET review_seconds=review_seconds+? WHERE id=?",(seconds,ident))
             log(db,ident,"Verificação registrada. Destino: "+(channel["destination_name"] or "local"))
+        elif op=="manual":
+            # Aprovação para postar à mão nos Studios: não exige canal conectado e não envia nada.
+            decisions=data.get("pieces")
+            if not isinstance(decisions,list) or not decisions or len(decisions)>len(rows):
+                raise studio.Problem("Selecione as peças a aprovar.")
+            done=[]
+            for choice in decisions:
+                if not isinstance(choice,dict) or choice.get("kind") not in rows:
+                    raise studio.Problem("Peça inválida.")
+                old=rows[choice["kind"]]
+                if old["hash"]!=choice.get("hash") or old["status"] not in ("review","held","manual") or old["remote"] or old["session"]:
+                    raise studio.Problem("A peça mudou, já foi postada ou está em envio pelo YouTube.",409)
+                chosen=choice.get("platforms")
+                if not isinstance(chosen,list) or not chosen or any(x not in PLATFORMS for x in chosen):
+                    raise studio.Problem("Escolha onde postar: YouTube, TikTok ou os dois.")
+                try:
+                    slot=datetime.fromisoformat(str(choice.get("slot")))
+                except ValueError:
+                    raise studio.Problem("Escolha a data e a hora da postagem.") from None
+                if slot.tzinfo is None:
+                    raise studio.Problem("Escolha um horário com fuso.")
+                title=studio.clean(choice.get("title"),100,"título")
+                desc=studio.clean(choice.get("description"),4900,"descrição")
+                before=json.loads(old["manual"] or "{}").get("platforms",{})
+                platforms={x:before.get(x,0) for x in PLATFORMS if x in chosen}
+                state={"platforms":platforms,"approved":int(time.time())}
+                db.execute("""UPDATE pieces SET title=?,description=?,slot=?,status=?,approval='',error='',manual=?
+                              WHERE package=? AND kind=?""",(title,desc,slot.isoformat(),manual_status(platforms),dump(state),ident,old["kind"]))
+                done.append(old["kind"])
+            seconds=max(0,min(int(data.get("review_seconds",0)),7200))
+            db.execute("UPDATE packages SET review_seconds=review_seconds+? WHERE id=?",(seconds,ident))
+            log(db,ident,"Aprovado para postagem manual: "+", ".join(done))
+        elif op=="posted":
+            kind,platform,flag=data.get("kind"),data.get("platform"),data.get("posted")
+            if kind not in rows or rows[kind]["status"] not in MANUAL:
+                raise studio.Problem("Aprove a peça para postagem manual primeiro.",409)
+            state=json.loads(rows[kind]["manual"] or "{}")
+            platforms=state.get("platforms",{})
+            if platform not in platforms or type(flag) is not bool:
+                raise studio.Problem("Plataforma fora da aprovação desta peça.")
+            platforms[platform]=int(time.time()) if flag else 0
+            db.execute("UPDATE pieces SET status=?,manual=? WHERE package=? AND kind=?",
+                       (manual_status(platforms),dump(state),ident,kind))
+            log(db,ident,f"{kind}: {'postado' if flag else 'desmarcado'} no {'YouTube' if platform=='youtube' else 'TikTok'}.")
         else:
             raise studio.Problem("Operação indisponível.")
     wake.set()
@@ -773,9 +832,9 @@ def factory():
         current="checagem"
     else:
         statuses={p["status"] for p in pieces}
-        if statuses and statuses<={"published"}:
+        if statuses and statuses<={"published","manual_posted"}:
             current=None
-        elif statuses & {"approved","uploading","confirming","private","scheduled","published"}:
+        elif statuses & {"approved","uploading","confirming","private","scheduled","published","manual","manual_posted"}:
             current="agenda"
         else:
             current="aprovacao"
@@ -783,7 +842,7 @@ def factory():
     blocks=spec.get("blocks") or []
     manifest=directory(focus["id"],focus["version"])/"manifest.json"
     outputs=json.loads(manifest.read_text(encoding="utf8"))["outputs"] if manifest.exists() and at>keys.index("capa") else {}
-    scheduled=sorted(p["slot"] for p in pieces if p["status"] in ("scheduled","approved") and p["slot"])
+    scheduled=sorted(p["slot"] for p in pieces if p["status"] in ("scheduled","approved","manual") and p["slot"])
     doing={
         "pauta":"escolhendo o tema da semana",
         "roteiro":"escrevendo as rodadas de "+spec.get("title",""),

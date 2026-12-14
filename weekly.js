@@ -1,7 +1,8 @@
 "use strict";
 const $ = sel => document.querySelector(sel);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const labels = {writing:"Preparando roteiro",rendering:"Produzindo mídia",checking:"Verificando arquivos",review:"Para verificar",held:"Em espera",approved:"Aprovado para envio",uploading:"Enviando",private:"Privado confirmado",confirming:"Confirmando no YouTube",scheduled:"Agendado",published:"Publicado",upload_error:"Envio interrompido",adjustment:"Em ajuste"};
+const labels = {writing:"Preparando roteiro",rendering:"Produzindo mídia",checking:"Verificando arquivos",review:"Para verificar",held:"Em espera",approved:"Aprovado para envio",uploading:"Enviando",private:"Privado confirmado",confirming:"Confirmando no YouTube",scheduled:"Agendado",published:"Publicado",upload_error:"Envio interrompido",adjustment:"Em ajuste",manual:"Aprovado · postar à mão",manual_posted:"Postado à mão"};
+const PLATFORM_NAMES = {youtube:"YouTube",tiktok:"TikTok"};
 const names = new Proxy({episodio:"Episódio"},{get:(t,k)=>t[k] ?? (String(k).startsWith("corte")?"Short "+String(k).slice(5):k)});
 const label = key => labels[key] || (key.startsWith("failed_") ? "Produção interrompida" : key);
 const money = n => Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -114,14 +115,27 @@ function factsSection(){
     (pack.spec.contexto.qualidade?.length?'<details><summary>Pendências de qualidade do roteiro ('+pack.spec.contexto.qualidade.length+')</summary><ul>'+pack.spec.contexto.qualidade.map(q=>'<li>'+esc(q)+'</li>').join("")+'</ul></details>':'')+'</section>';
 }
 
+// Postagem manual: onde a peça vai e o que já foi postado nos Studios.
+function manualBox(item, editable) {
+  const chosen=item.manual?.platforms || null;
+  const defaults=item.kind==="episodio"?["youtube"]:["youtube","tiktok"];
+  const picks=editable?'<fieldset class="platforms"><legend>Postar à mão em</legend>'+Object.entries(PLATFORM_NAMES).map(([key,name])=>
+    '<label class="check"><input type="checkbox" data-platform="'+key+'" '+((chosen?key in chosen:defaults.includes(key))?'checked':'')+'> '+name+'</label>').join("")+'</fieldset>':'';
+  const marks=chosen && ["manual","manual_posted"].includes(item.status)?'<ul class="posted">'+Object.keys(PLATFORM_NAMES).filter(k=>k in chosen).map(k=>[k,chosen[k]]).map(([key,stamp])=>
+    '<li class="'+(stamp?'done':'')+'"><span>'+(stamp?'✓ Postado no '+PLATFORM_NAMES[key]+' · '+when(stamp):PLATFORM_NAMES[key]+': falta postar')+'</span>'+
+    '<button type="button" class="link" data-posted="'+key+'" data-kind="'+item.kind+'" data-value="'+(!stamp)+'">'+(stamp?'Desmarcar':'Marcar como postado')+'</button></li>').join("")+'</ul>':'';
+  return picks+marks;
+}
+
 function piece(item) {
-  const editable = ["review","held","private","approved"].includes(item.status);
+  const editable = ["review","held","private","approved","manual"].includes(item.status);
   const input = editable ? "" : "disabled";
   return '<article class="pk-piece" data-kind="'+item.kind+'"><div class="row"><h4>'+names[item.kind]+'</h4><span class="tag">'+esc(label(item.status))+'</span></div>'+
     '<p class="meta">'+clock(item.origin.seconds)+(item.kind==="episodio"?' · 16∶9':' · 9∶16 · trecho '+short(item.origin.start)+' a '+short(item.origin.start+item.origin.seconds))+'</p>'+
     '<label>Título<input data-field="title" maxlength="100" value="'+esc(item.title)+'" '+input+'></label>'+
     '<label>Descrição<textarea data-field="description" rows="4" maxlength="4900" '+input+'>'+esc(item.description)+'</textarea></label>'+
     '<label>Horário em São Paulo<input type="datetime-local" data-field="slot" value="'+esc(item.slot.slice(0,16))+'" '+input+'></label>'+
+    manualBox(item, editable && item.status!=="private" && item.status!=="approved")+
     (editable?'<label class="check"><input type="checkbox" data-select> Incluir na decisão</label>':'')+
     (pack.manifest.captions?.[item.kind]?'<a class="link" href="/pacotes/'+pack.id+'/r'+item.version+'/'+item.kind+'.srt" download>Baixar legenda (.srt)</a>':'')+
     (item.remote?'<a class="link" href="https://studio.youtube.com/video/'+encodeURIComponent(item.remote)+'/edit" target="_blank" rel="noopener">Ver no YouTube Studio</a>':'')+
@@ -173,7 +187,8 @@ function renderPackage() {
     factsSection()+
     (blocks.length?'<section class="pk-section"><div class="row"><h3>Roteiro por rodada</h3><span class="meta">'+blocks.length+' rodadas · clique para editar</span></div><ol class="pk-rounds">'+blocks.map(round).join("")+'</ol></section>':'')+
     (canReview?'<section class="pk-section pk-publish"><h3>Publicação</h3><p class="meta">Destino: '+esc(pack.channel.destination_name||"canal do YouTube ainda não conectado")+' '+esc(pack.channel.destination)+'</p><div class="pk-pieces">'+pack.items.slice().sort((a,b)=>Object.keys(names).indexOf(a.kind)-Object.keys(names).indexOf(b.kind)).map(piece).join("")+'</div>'+
-     '<div class="actions"><button data-all>Selecionar todas</button><button data-mode="hold">Manter em espera</button><button data-mode="private" '+(!pack.channel.destination?'disabled':'')+'>Aprovar envio privado</button><button data-mode="schedule" class="primary" '+(!pack.channel.private_ok?'disabled':'')+'>Aprovar agendamento</button></div></section>':'')+
+     '<div class="actions"><button data-all>Selecionar todas</button><button data-mode="hold">Manter em espera</button><button data-mode="manual" class="primary">Aprovar para postagem manual</button><button data-mode="private" '+(!pack.channel.destination?'disabled title="Conecte o canal do YouTube em Configurações"':'')+'>Aprovar envio privado</button><button data-mode="schedule" '+(!pack.channel.private_ok?'disabled title="Valide antes um envio privado"':'')+'>Aprovar agendamento</button></div>'+
+     '<p class="meta">Postagem manual: o Corte só registra a aprovação, o horário e onde você vai postar. Você agenda no YouTube Studio e no TikTok Studio e depois marca aqui o que já foi postado. Os botões de envio pelo YouTube só funcionam com o canal conectado.</p></section>':'')+
     '<div class="pk-more">'+
     (ctx?'<details class="panel"><summary>Contexto usado pelo roteirista</summary><p class="meta">Roteirista: '+esc(ctx.modelo)+' · Fontes: '+esc(ctx.fontes.join(", ")||"nenhum relatório ainda")+'</p>'+(ctx.aviso?'<p class="error">'+esc(ctx.aviso)+'</p>':'')+(ctx.aplicadas.length?'<ul>'+ctx.aplicadas.map(r=>'<li>'+esc(r)+'</li>').join("")+'</ul>':'<p>Nenhuma recomendação aplicada nesta pauta.</p>')+'</details>':'')+
     (canReview?'<details class="panel"><summary>Resultados e custos</summary>'+metrics()+'</details>':'')+
@@ -188,7 +203,7 @@ function refreshRequest() {
 
 const STATION_ICONS = {pauta:"✎",roteiro:"¶",narracao:"♪",montagem:"▤",shorts:"▯",capa:"▣",checagem:"⌕",aprovacao:"?",agenda:"▦"};
 const VIEWS = {aprovacao:"Aprovação",agenda:"Agenda",shorts:"Shorts",publicados:"Publicados",fabrica:"Fábrica"};
-const WAITING = ["review","held","adjustment"], APPROVED = ["approved","uploading","confirming","private"];
+const WAITING = ["review","held","adjustment"], APPROVED = ["approved","uploading","confirming","private","manual"];
 let details = [], board = null, view = "aprovacao", selectedId = null;
 
 function route() {
@@ -239,7 +254,7 @@ function approvalView() {
   const waiting=count(pieces.filter(p=>WAITING.includes(p.status) && p.pack.phase==="review"));
   const approved=count(pieces.filter(p=>APPROVED.includes(p.status)));
   const scheduled=count(pieces.filter(p=>p.status==="scheduled"));
-  const published=count(pieces.filter(p=>p.status==="published"));
+  const published=count(pieces.filter(p=>["published","manual_posted"].includes(p.status)));
   const queue=details.filter(d=>d.phase==="review" && d.items.some(i=>WAITING.includes(i.status)));
   const making=details.filter(d=>!["review"].includes(d.phase));
   const tile=(title,c,cls,link)=>'<a class="tile '+cls+'" href="'+link+'"><span>'+title+'</span><strong>'+c.n+'</strong><small>'+c.text+'</small></a>';
@@ -264,8 +279,13 @@ function agendaView() {
   const day=d=>new Date(d+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
   return '<div class="view-head"><h2>Agenda</h2><p class="lead">Horários de São Paulo. Peças em espera ou em revisão ainda não vão ao ar.</p></div>'+
     (details[0]?.agenda?'<div class="agenda-note"><strong>Agente de agenda</strong><span>'+esc(details[0].agenda)+'</span></div>':'')+
-    (pieces.length?Object.entries(groups).map(([d,list])=>'<section class="agenda-day"><h3>'+esc(day(d))+'</h3><ul>'+list.map(p=>'<li><span class="time">'+p.slot.slice(11,16)+'</span><span class="what"><strong>'+esc(p.title)+'</strong><small>'+names[p.kind]+' · '+esc(p.pack.spec.title)+'</small></span><span class="pk-status '+(p.status==="scheduled"||p.status==="published"?"ok":"busy")+'">'+esc(label(p.status))+'</span><a class="link" href="#pacote/'+p.pack.id+'">Abrir</a></li>').join("")+'</ul></section>').join(""):'<div class="pk-empty">Nada na agenda ainda.</div>');
+    (pieces.length?Object.entries(groups).map(([d,list])=>'<section class="agenda-day"><h3>'+esc(day(d))+'</h3><ul>'+list.map(p=>'<li><span class="time">'+p.slot.slice(11,16)+'</span><span class="what"><strong>'+esc(p.title)+'</strong><small>'+names[p.kind]+' · '+esc(p.pack.spec.title)+'</small></span><span class="pk-status '+(["scheduled","published","manual_posted"].includes(p.status)?"ok":"busy")+'">'+esc(label(p.status))+manualNote(p)+'</span><a class="link" href="#pacote/'+p.pack.id+'">Abrir</a></li>').join("")+'</ul></section>').join(""):'<div class="pk-empty">Nada na agenda ainda.</div>');
 }
+
+const manualNote = p => {
+  const list=Object.keys(PLATFORM_NAMES).filter(k=>k in (p.manual?.platforms||{})).map(k=>[k,p.manual.platforms[k]]);
+  return list.length && ["manual","manual_posted"].includes(p.status)?' · '+list.map(([k,stamp])=>PLATFORM_NAMES[k]+(stamp?' ✓':' pendente')).join(", "):"";
+};
 
 function shortsView() {
   const list=allPieces().filter(p=>p.kind!=="episodio");
@@ -274,9 +294,9 @@ function shortsView() {
 }
 
 function publishedView() {
-  const list=allPieces().filter(p=>p.status==="published" || p.remote);
+  const list=allPieces().filter(p=>p.status==="published" || p.remote || Object.values(p.manual?.platforms||{}).some(Boolean));
   return '<div class="view-head"><h2>Publicados</h2><p class="lead">O que já está no YouTube, com as métricas de 7 dias quando chegarem.</p></div>'+
-    (list.length?'<ul class="plain-list">'+list.map(p=>{const m=p.metrics[7]?.totals?.[0]||[];return '<li><span><strong>'+esc(p.title)+'</strong><small> · '+names[p.kind]+' · '+esc(label(p.status))+(m[0]!=null?' · '+m[0]+' visualizações em 7 dias':'')+'</small></span>'+(p.remote?'<a class="link" target="_blank" rel="noopener" href="https://studio.youtube.com/video/'+encodeURIComponent(p.remote)+'/edit">YouTube Studio</a>':'')+'</li>';}).join("")+'</ul>':'<div class="pk-empty">Nada publicado ainda. Quando o canal estiver conectado e você aprovar, os vídeos aparecem aqui.</div>');
+    (list.length?'<ul class="plain-list">'+list.map(p=>{const m=p.metrics[7]?.totals?.[0]||[];return '<li><span><strong>'+esc(p.title)+'</strong><small> · '+names[p.kind]+' · '+esc(label(p.status))+esc(manualNote(p))+(m[0]!=null?' · '+m[0]+' visualizações em 7 dias':'')+'</small></span>'+(p.remote?'<a class="link" target="_blank" rel="noopener" href="https://studio.youtube.com/video/'+encodeURIComponent(p.remote)+'/edit">YouTube Studio</a>':'')+'</li>';}).join("")+'</ul>':'<div class="pk-empty">Nada publicado ainda. Quando o canal estiver conectado e você aprovar, os vídeos aparecem aqui.</div>');
 }
 
 function factoryView() {
@@ -304,7 +324,7 @@ function normal(d) {
   if(!d || typeof d!=="object") return d;
   d.requests=d.requests||[];d.items=d.items||[];d.manifest=d.manifest||{};d.spec=d.spec||{};d.channel=d.channel||{};
   d.spec.profile=d.spec.profile||{};
-  for(const item of d.items){item.metrics=item.metrics||{};item.origin=item.origin||{};}
+  for(const item of d.items){item.metrics=item.metrics||{};item.origin=item.origin||{};item.manual=item.manual||{};}
   const p=d.manifest.pronunciation;
   if(p){p.flagged=p.flagged||[];p.summary=p.summary||"";}
   const ctx=d.spec.contexto;
@@ -409,15 +429,21 @@ $("#package").onclick=e=>{
   if(b.hasAttribute("data-all")){dirty=true;document.querySelectorAll("[data-select]").forEach(c=>c.checked=true);return;}
   if(b.hasAttribute("data-retry")){action("retry").catch(showError);return;}
   if(b.dataset.resume){action("resume-upload",{kind:b.dataset.resume}).catch(showError);return;}
+  if(b.dataset.posted){b.disabled=true;action("posted",{kind:b.dataset.kind,platform:b.dataset.posted,posted:b.dataset.value==="true"}).catch(error=>{b.disabled=false;showError(error);});return;}
   const mode=b.dataset.mode;
   if(!mode)return;
   const pieces=[...document.querySelectorAll("[data-select]:checked")].map(c=>{
     const node=c.closest(".pk-piece"), kind=node.dataset.kind;
     const value=key=>node.querySelector('[data-field="'+key+'"]').value;
-    return {kind,hash:pack.items.find(i=>i.kind===kind).hash,title:value("title"),description:value("description"),slot:value("slot")+":00-03:00",hold:mode==="hold"};
+    const platforms=[...node.querySelectorAll("[data-platform]:checked")].map(x=>x.dataset.platform);
+    return {kind,hash:pack.items.find(i=>i.kind===kind).hash,title:value("title"),description:value("description"),slot:value("slot")+":00-03:00",hold:mode==="hold",platforms};
   });
   if(!pieces.length){showError(new Error("Selecione pelo menos uma peça."));return;}
   b.disabled=true;
+  if(mode==="manual"){
+    action("manual",{pieces:pieces.map(({hold,...p})=>p),review_seconds:Math.floor((Date.now()-opened)/1000)}).then(()=>notice("Aprovado para postagem manual. Marque cada plataforma quando postar.")).catch(error=>{b.disabled=false;showError(error);});
+    return;
+  }
   action("review",{pieces,mode:mode==="hold"?"private":mode,destination:pack.channel.destination,review_seconds:Math.floor((Date.now()-opened)/1000)}).catch(error=>{b.disabled=false;showError(error);});
 };
 window.addEventListener("beforeunload",e=>{if(Object.keys(edits).length){e.preventDefault();e.returnValue="";}});
