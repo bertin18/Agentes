@@ -287,6 +287,72 @@ class WeeklyTest(unittest.TestCase):
         self.decision(mode="schedule")
         self.assertEqual(self.row()["remote"],"yt1")
 
+    def manual(self,kind="corte1",platforms=("youtube","tiktok"),**options):
+        p=self.row(kind)
+        choice={k:p[k] for k in ("kind","title","description","slot","hash")}
+        weekly.action(self.pid,"manual",{"version":1,"pieces":[{**choice,"platforms":list(platforms),**options}]})
+
+    def test_manual_approval_needs_no_channel_and_never_uploads(self):
+        self.prepare()
+        self.manual("episodio",platforms=["youtube"],title="Título revisto")
+        self.manual("corte1")
+        row=self.row("episodio")
+        self.assertEqual((row["status"],row["title"],row["approval"]),("manual","Título revisto",""))
+        self.assertEqual(json.loads(self.row()["manual"])["platforms"],{"youtube":0,"tiktok":0})
+        with patch.object(yt,"access") as access,patch.object(yt,"upload") as upload:
+            yt.tick()
+            access.assert_not_called()
+            upload.assert_not_called()
+        self.assertEqual(self.row()["status"],"manual")
+        detail=weekly.detail(self.pid)
+        self.assertEqual(next(i for i in detail["items"] if i["kind"]=="corte1")["manual"]["platforms"],{"youtube":0,"tiktok":0})
+        self.assertEqual(weekly.factory()["stations"][-1]["state"],"working")
+        with self.assertRaisesRegex(server.Problem,"onde postar"):
+            self.manual("corte2",platforms=[])
+        with self.assertRaisesRegex(server.Problem,"onde postar"):
+            self.manual("corte2",platforms=["instagram"])
+        with self.assertRaisesRegex(server.Problem,"fuso"):
+            self.manual("corte2",slot="2030-05-04T10:00:00")
+
+    def test_marking_posted_per_platform_and_locks(self):
+        self.prepare()
+        with self.assertRaisesRegex(server.Problem,"primeiro"):
+            weekly.action(self.pid,"posted",{"version":1,"kind":"corte1","platform":"youtube","posted":True})
+        self.manual("corte1")
+        with self.assertRaisesRegex(server.Problem,"Plataforma"):
+            weekly.action(self.pid,"posted",{"version":1,"kind":"corte1","platform":"instagram","posted":True})
+        weekly.action(self.pid,"posted",{"version":1,"kind":"corte1","platform":"youtube","posted":True})
+        self.assertEqual(self.row()["status"],"manual")
+        weekly.action(self.pid,"posted",{"version":1,"kind":"corte1","platform":"tiktok","posted":True})
+        self.assertEqual(self.row()["status"],"manual_posted")
+        # já postado: não volta para espera, não reaprova e não é refeito
+        with self.assertRaisesRegex(server.Problem,"mudou"):
+            self.decision("corte1",hold=True)
+        with self.assertRaisesRegex(server.Problem,"mudou"):
+            self.manual("corte1")
+        with self.assertRaisesRegex(server.Problem,"publicada"):
+            weekly.action(self.pid,"revise",{"version":1,"edits":[],"note":"Refazer tudo"})
+        weekly.action(self.pid,"posted",{"version":1,"kind":"corte1","platform":"tiktok","posted":False})
+        self.assertEqual(self.row()["status"],"manual")
+        stamp=json.loads(self.row()["manual"])["platforms"]["youtube"]
+        self.manual("corte1",platforms=["youtube"])
+        self.assertEqual(json.loads(self.row()["manual"])["platforms"],{"youtube":stamp})
+
+    def test_manual_piece_can_go_back_to_hold_or_to_the_api_path(self):
+        self.prepare()
+        self.manual("corte1")
+        self.decision("corte1",hold=True)
+        self.assertEqual((self.row()["status"],self.row()["manual"]),("held","{}"))
+        self.manual("corte2")
+        with self.assertRaisesRegex(server.Problem,"Conecte"):
+            self.decision("corte2")
+        self.connect()
+        self.decision("corte2")
+        self.assertEqual((self.row("corte2")["status"],self.row("corte2")["manual"]),("approved","{}"))
+        self.manual("episodio",platforms=["youtube"])
+        weekly.action(self.pid,"revise",{"version":1,"block":0,"speech":"Vamos bater palmas.","pause":2})
+        self.assertEqual((self.row("episodio")["status"],self.row("episodio")["manual"]),("adjustment","{}"))
+
     def test_interrupted_final_chunk_reuses_remote_video(self):
         self.prepare()
         self.connect()

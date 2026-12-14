@@ -774,7 +774,7 @@ def weekly_post(path,data,port):
         return weekly.profile_action(data)
     if path=="/api/weekly/create":
         return {"id":weekly.create_due(int(data["channel"]))}
-    match=re.fullmatch(r"/api/weekly/(\d+)/(review|revise|retry|resume-upload|note|cover)",path)
+    match=re.fullmatch(r"/api/weekly/(\d+)/(review|revise|retry|resume-upload|note|cover|manual|posted)",path)
     if not match:
         raise Problem("Operação desconhecida.",404)
     if match[2]=="resume-upload":
