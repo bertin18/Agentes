@@ -75,13 +75,15 @@ CURIOSIDADES = {
                     "properties": {
                         "fala": {"type": "string"},
                         "destaque": {"type": "string"},
+                        "gatilho": {"type": "string"},
                         "visual": {"type": "object", "properties": {
                             "tipo": {"type": "string", "enum": list(cenas.VISUAIS)},
                             "texto": {"type": "string"}, "estado": {"type": "string"}, "objeto": {"type": "string"},
                             "valor": {"type": "number"}, "unidade": {"type": "string"}, "veiculo": {"type": "string"},
                             "origem": {"type": "string"}, "destino": {"type": "string"},
                             "itens": {"type": "array", "items": {"type": "object", "properties": {
-                                "rotulo": {"type": "string"}, "valor": {"type": "number"}, "unidade": {"type": "string"}},
+                                "rotulo": {"type": "string"}, "valor": {"type": "number"}, "unidade": {"type": "string"},
+                                "gatilho": {"type": "string"}},
                                 "required": ["rotulo", "valor"], "additionalProperties": False}},
                             "mensagens": {"type": "array", "items": {"type": "string"}},
                             "copia": {"type": "boolean"}, "espaco": {"type": "boolean"}},
@@ -182,10 +184,12 @@ Para cada pergunta:
   logo de marca.
 - "cenas": a fala contada como uma história em 4 a 7 cenas animadas, uma ideia por cena. Em cada cena:
   "fala" é o trecho da fala dito naquela cena (os trechos, juntos e na ordem, formam a fala inteira, sem mudar
-  nenhuma palavra); "destaque" é o texto grande na tela, até 40 caracteres, de preferência o número ou a palavra-chave
-  daquele trecho ("1.600 km/h", "6 meses no escuro"); "visual" é a animação, escolhida do catálogo abaixo, com os
+  nenhuma palavra); "destaque" é o rótulo que aparece junto da animação, até 40 caracteres, de preferência o número ou a palavra-chave
+  daquele trecho ("1.600 km/h", "6 meses no escuro"); "gatilho" é a palavra da fala daquela cena, escrita igual,
+  em que a animação aparece e que fica destacada na legenda (por exemplo "meses" ou "Lua"); "visual" é a animação, escolhida do catálogo abaixo, com os
   parâmetros que fizerem sentido. A primeira cena mostra o gancho e a última a pergunta para os comentários
-  (tipo "comentario"). Varie os tipos: a mesma animação no máximo duas vezes por pergunta. Na tela, unidades
+  (tipo "comentario"). Na comparação, cada item pode ter o próprio "gatilho", a palavra da fala em que a barra
+  dele aparece. Varie os tipos: a mesma animação no máximo duas vezes por pergunta. Na tela, unidades
   abreviadas e algarismos são bem-vindos (só a fala precisa vir por extenso).
   Catálogo de animações:
 {cenas.catalog_text()}
@@ -470,7 +474,7 @@ def scenes_from(q):
     for sc in q["cenas"]:
         visual = {k: v for k, v in sc["visual"].items() if v not in (None, "", [])}
         out.append({"speech": " ".join(str(sc["fala"]).split()), "destaque": fit(sc.get("destaque") or " ", 40, "destaque"),
-                    "visual": visual})
+                    "visual": visual, **({"gatilho": " ".join(str(sc["gatilho"]).split())[:40]} if str(sc.get("gatilho") or "").strip() else {})})
     return out
 
 

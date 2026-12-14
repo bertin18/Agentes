@@ -18,11 +18,11 @@ VISUAIS = {
     "velocidade": ("algo disparando em alta velocidade, com linhas de movimento", {"objeto": "pessoa | carro | foguete | ar"}),
     "contador": ("um número grande contando até o valor, com a unidade embaixo", {"valor": "número (ex.: 1600)", "unidade": "texto curto (ex.: km/h na tela)"}),
     "viagem": ("um veículo indo de um astro a outro por uma trajetória", {"veiculo": "carro | foguete", "origem": "rótulo curto", "destino": "rótulo curto"}),
-    "comparacao": ("duas ou três barras crescendo para comparar valores", {"itens": "lista de {rotulo, valor, unidade}"}),
+    "comparacao": ("duas ou três barras para comparar valores; cada barra entra quando a fala cita o rótulo dela", {"itens": "lista de {rotulo, valor, unidade}"}),
     "dia_noite": ("céu passando do dia para a noite devagar, com Sol e Lua", {}),
     "corpo": ("silhueta de lado com a coluna; 'estica' afasta as vértebras e a pessoa cresce", {"estado": "normal | estica", "espaco": "true no espaço (sem gravidade)"}),
     "mola": ("uma mola apertada por um peso; 'solta' tira o peso e ela se estica", {"estado": "aperta | solta"}),
-    "chat": ("celular com balões de conversa aparecendo", {"mensagens": "lista de até 3 frases curtas"}),
+    "chat": ("celular com balões de conversa aparecendo um por vez", {"mensagens": "lista de até 3 frases curtas"}),
     "prova": ("folha de prova de múltipla escolha sendo preenchida no chute", {}),
     "onda": ("onda de áudio surgindo; com 'copia' aparece uma segunda onda igual", {"copia": "true | false"}),
     "alerta": ("celular tocando com sinal de alerta, para golpes e avisos", {"texto": "aviso curto"}),
@@ -32,15 +32,17 @@ VISUAIS = {
 }
 
 FONTS = []
+REGULAR = []
 
 
-def setup(fonts):
+def setup(fonts, regular=()):
     FONTS[:] = [f for f in fonts if f]
+    REGULAR[:] = [f for f in regular if f]
 
 
-def face(px):
+def face(px, bold=True):
     from PIL import ImageFont
-    for path in FONTS:
+    for path in (FONTS if bold else REGULAR+FONTS):
         try:
             return ImageFont.truetype(path, max(8, int(px)))
         except OSError:
@@ -55,12 +57,6 @@ def wi(*values):
 def ease(t):
     t = min(1, max(0, t))
     return t*t*(3-2*t)
-
-
-def pop(t, start=0, length=.18):
-    """0 a 1 com um pequeno exagero no fim, para o texto 'saltar' na tela."""
-    x = min(1, max(0, (t-start)/length))
-    return 1+.12*math.sin(x*math.pi) if x < 1 else 1.0 if x == 1 else 0
 
 
 def hexrgb(color, plus=0):
@@ -172,15 +168,14 @@ def sun(d, cx, cy, r, spin=0):
 def v_pergunta(img, d, box, p, t, now, accent, ink):
     x0, y0, s = box
     text = str(p.get("texto") or "?")
-    sc = pop(t, 0, .2)
     d.rounded_rectangle((x0+s*.04, y0+s*.18, x0+s*.96, y0+s*.82), s*.06, outline=accent, width=wi(3, int(s*.012)))
-    font, lines = fit_lines(d, text, s*.1*sc, s*.82, 4)
+    font, lines = fit_lines(d, text, s*.1, s*.82, 4)
     step = font.size*1.2
     top = y0+s*.5-step*(len(lines)-1)/2
     for i, line in enumerate(lines):
         d.text((x0+s/2, top+i*step), line, font=font, anchor="mm", fill=ink)
     q = face(s*.16)
-    d.text((x0+s*.9, y0+s*.2+math.sin(now*3)*s*.02), "?", font=q, anchor="mm", fill=accent)
+    d.text((x0+s*.9, y0+s*.2), "?", font=q, anchor="mm", fill=accent)
 
 
 def v_planeta(img, d, box, p, t, now, accent, ink):
@@ -286,16 +281,19 @@ def v_comparacao(img, d, box, p, t, now, accent, ink):
     colors = [accent, "#ff8a65", "#9ad0ff"]
     row = s*.8/len(items)
     lf = face(s*.055)
+    entries = p.get("_entrada") or [1]*len(items)
     for n, (item, value) in enumerate(zip(items, values)):
-        grow = ease(min(1, (t-n*.12)/.5))
+        a = entries[n] if n < len(entries) else 1
+        if a <= 0:
+            continue
         y = y0+s*.12+n*row
-        d.text((x0+s*.04, y), str(item.get("rotulo") or ""), font=lf, anchor="lm", fill=ink)
-        w = max(s*.03, s*.9*value/top)*grow
-        d.rounded_rectangle((x0+s*.04, y+s*.05, x0+s*.04+w, y+s*.05+row*.42), s*.02, fill=colors[n])
-        label = (fmt_num(value*grow)+" "+str(item.get("unidade") or "")).strip()
+        d.text((x0+s*.04, y), str(item.get("rotulo") or ""), font=lf, anchor="lm", fill=rgba(ink, a))
+        w = max(s*.03, s*.9*value/top)
+        d.rounded_rectangle((x0+s*.04, y+s*.05, x0+s*.04+w, y+s*.05+row*.42), s*.02, fill=rgba(colors[n], a))
+        label = (fmt_num(value)+" "+str(item.get("unidade") or "")).strip()
         inside = d.textlength(label, font=lf) < w-s*.04
         lx = x0+s*.06 if inside else x0+s*.06+w
-        d.text((lx, y+s*.05+row*.21), label, font=lf, anchor="lm", fill="#1b1b24" if inside else ink)
+        d.text((lx, y+s*.05+row*.21), label, font=lf, anchor="lm", fill=rgba("#1b1b24" if inside else ink, a))
 
 
 def v_dia_noite(img, d, box, p, t, now, accent, ink):
@@ -379,23 +377,20 @@ def v_chat(img, d, box, p, t, now, accent, ink):
     sx0, sy0, sx1, sy1 = phone(d, x0+s/2, y0+s/2, s*.95)
     width = sx1-sx0
     y = sy0+width*.08
+    entries = p.get("_entrada") or [1 if t >= n/len(msgs)*.8 else 0 for n in range(len(msgs))]
     for n, m in enumerate(msgs):
-        start = n/len(msgs)*.8
-        if t < start:
+        a = entries[n] if n < len(entries) else 1
+        if a <= 0:
             break
         mine = n % 2 == 0
         font, lines = fit_lines(d, m, width*.075, width*.7, 3)
         h = font.size*1.25*len(lines)+width*.06
         bw = max(d.textlength(l, font=font) for l in lines)+width*.08
         bx = sx1-width*.05-bw if mine else sx0+width*.05
-        d.rounded_rectangle((bx, y, bx+bw, y+h), width*.04, fill=accent if mine else "#e3e6ee")
+        d.rounded_rectangle((bx, y, bx+bw, y+h), width*.04, fill=rgba(accent if mine else "#e3e6ee", a))
         for i, l in enumerate(lines):
-            d.text((bx+width*.04, y+width*.03+i*font.size*1.25), l, font=font, fill="#1b1b24")
+            d.text((bx+width*.04, y+width*.03+i*font.size*1.25), l, font=font, fill=rgba("#1b1b24", a))
         y += h+width*.04
-    if t < .95:
-        for i in range(3):
-            r = width*.018*(1+.4*math.sin(now*8+i))
-            d.ellipse((sx0+width*(.12+i*.06)-r, sy1-width*.1-r, sx0+width*(.12+i*.06)+r, sy1-width*.1+r), fill="#9aa3ad")
 
 
 def v_prova(img, d, box, p, t, now, accent, ink):
@@ -438,7 +433,7 @@ def v_onda(img, d, box, p, t, now, accent, ink):
 
 def v_alerta(img, d, box, p, t, now, accent, ink):
     x0, y0, s = box
-    shake = math.sin(now*40)*s*.012 if (now*2) % 2 < 1.2 else 0
+    shake = math.sin(now*40)*s*.012*(1-t/.25) if t < .25 else 0   # um tremor só na entrada
     sx0, sy0, sx1, sy1 = phone(d, x0+s*.5, y0+s*.48, s*.78, "#2b2f3a", shake)
     for k in range(3):
         r = s*(.42+k*.06+((now*1.5) % 1)*.05)
@@ -493,7 +488,7 @@ def v_circular(img, d, box, p, t, now, accent, ink):
 
 def v_comentario(img, d, box, p, t, now, accent, ink):
     x0, y0, s = box
-    sc = 1+.04*math.sin(now*5)
+    sc = 1
     cx, cy = x0+s/2, y0+s*.45
     w, h = s*.86*sc, s*.5*sc
     d.rounded_rectangle((cx-w/2, cy-h/2, cx+w/2, cy+h/2), s*.06, fill=accent)
@@ -505,7 +500,7 @@ def v_comentario(img, d, box, p, t, now, accent, ink):
     for i in range(3):
         r = s*.022
         d.ellipse((cx+w*.25+i*s*.06-r, cy+h/2+s*.1-r, cx+w*.25+i*s*.06+r, cy+h/2+s*.1+r),
-                  fill=ink if (int(now*3) % 3) == i else hexrgb(ink, -80))
+                  fill=hexrgb(ink, -80))
 
 
 def v_calendario(img, d, box, p, t, now, accent, ink):
@@ -566,21 +561,152 @@ def normalize(scenes):
     return out
 
 
+# ---------- ritmo das cenas (guia de referência de animação) ----------
+# Tudo entra por opacidade, uma coisa por vez, na palavra que a nomeia, e fica até o fim da cena.
+WORD_FADE = .15      # cada palavra da legenda
+BOX_DELAY = .10      # caixa de destaque, depois da palavra-gatilho
+BOX_FADE = .20
+ENTER = .40          # entradas em fade (animação na primeira cena, itens da comparação e do chat)
+LABEL_FADE = .30     # rótulo (destaque) junto com a animação
+DIP_OUT, DIP_HOLD, DIP_IN = .18, .07, .25   # mergulho no preto entre cenas
+ACTIVE = 1.6         # tempo em que a animação se mexe a partir da palavra-gatilho; depois fica parada
+PUSH_LONG, PUSH_SHORT = .05, .09            # avanço da câmera no plano inteiro
+
+
+def ease_out(x):
+    x = min(1, max(0, x))
+    return 1-(1-x)**2
+
+
+def ease_in(x):
+    x = min(1, max(0, x))
+    return x*x
+
+
+def plain(word):
+    import unicodedata
+    word = unicodedata.normalize("NFKD", str(word).lower())
+    return "".join(c for c in word if c.isalnum() and not unicodedata.combining(c))
+
+
+def word_times(text, start, length):
+    """Início estimado de cada palavra da fala, proporcional às letras: [(palavra, segundos)]."""
+    words = str(text).split()
+    if not words:
+        return []
+    sizes = [len(w)+1 for w in words]
+    total = sum(sizes)
+    out, at = [], 0
+    for w, size in zip(words, sizes):
+        out.append((w, start+length*at/total))
+        at += size
+    return out
+
+
+def find_word(words, target, after=0):
+    """Índice da primeira palavra da fala que bate com o alvo (sem acento e pontuação), a partir de 'after'."""
+    keys = [plain(x) for x in str(target or "").split()]
+    keys = [k for k in keys if k]
+    if not keys:
+        return None
+    for i in range(after, len(words)):
+        if [plain(w) for w in words[i:i+len(keys)]] == keys:
+            return i
+    return None
+
+
+def guess_trigger(words, destaque):
+    """Sem 'gatilho' no roteiro, usa a palavra mais longa do destaque (3 letras ou mais) que aparece na fala."""
+    found = []
+    for k in str(destaque or "").split():
+        if len(plain(k)) >= 3:
+            i = find_word(words, k)
+            if i is not None:
+                found.append((-len(plain(k)), i))
+    return min(found)[1] if found else None
+
+
+def timeline(scene, voice_start, voice_length, lo, hi, first, last):
+    """Linha do tempo de uma cena: palavras, palavra-gatilho e a entrada de cada item."""
+    words = word_times(scene.get("speech", ""), voice_start, voice_length)
+    plain_words = [w for w, _ in words]
+    key = find_word(plain_words, scene.get("gatilho")) if scene.get("gatilho") else None
+    if key is None:
+        key = guess_trigger(plain_words, scene.get("destaque"))
+    enter = words[key][1] if key is not None else lo
+    items = []
+    v = scene.get("visual") or {}
+    lst = v.get("itens") if v.get("tipo") == "comparacao" else v.get("mensagens") if v.get("tipo") == "chat" else None
+    if isinstance(lst, list):
+        # cada item entra na própria palavra-gatilho; sem ela, um depois do outro
+        prev = enter
+        for n, item in enumerate(lst[:3]):
+            target = item.get("gatilho") or item.get("rotulo") if isinstance(item, dict) else None
+            i = None
+            for k in str(target or "").split() if target else []:
+                if len(plain(k)) >= 4 and (i := find_word(plain_words, k)) is not None:
+                    break
+            at = words[i][1] if i is not None else (enter if n == 0 else prev+.7)
+            at = max(at, prev+(.35 if n else 0))   # nunca duas entradas juntas
+            items.append(at)
+            prev = at
+    return {"lo": lo, "hi": hi, "words": words, "key": key, "enter": enter, "items": items,
+            "first": first, "last": last}
+
+
+def chunks_of(words, size=6):
+    """Frases curtas da legenda: até 'size' palavras, quebrando na pontuação."""
+    out, cur = [], []
+    for i, (w, _) in enumerate(words):
+        cur.append(i)
+        if len(cur) >= size or re.search(r"[.!?:;,]$", w) and len(cur) >= 3:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return out
+
+
+def dip(now, tl):
+    """Brilho da cena (1 normal, 0 preto) no mergulho entre cenas. Devolve (brilho, saindo)."""
+    half = DIP_HOLD/2
+    if not tl["last"]:
+        x = (now-(tl["hi"]-half-DIP_OUT))/DIP_OUT
+        if x > 0:
+            return (1-ease_in(x) if now < tl["hi"]-half else 0.), True
+    if not tl["first"]:
+        x = (now-(tl["lo"]+half))/DIP_IN
+        if x < 1:
+            return (ease_out(x) if now >= tl["lo"]+half else 0.), False
+    return 1., False
+
+
+def rgba(color, alpha):
+    c = hexrgb(color) if isinstance(color, str) else tuple(color[:3])
+    return (*c, int(255*min(1, max(0, alpha))))
+
+
+def fade_layer(layer, alpha):
+    if alpha < 1:
+        a = layer.getchannel("A").point(lambda v: int(v*alpha))
+        layer.putalpha(a)
+    return layer
+
+
 # ---------- quadro completo ----------
 
-def frame(size, block, scene, t, now, caption, progress, colors):
-    """Um quadro: selo do pilar, destaque, animação da cena, legenda da fala e barra de progresso."""
+def frame(size, block, scene, now, tl, progress, colors):
+    """Um quadro: fundo, animação da cena (com câmera lenta), rótulo, legenda palavra a palavra e barra de progresso."""
     from PIL import Image, ImageDraw
     bg, accent = colors
     ink = "#fffaf0"
     w, h = size
     img = Image.new("RGB", size, bg)
     d = ImageDraw.Draw(img)
-    # fundo com brilho suave que se move
+    # fundo parado: o movimento fica com a câmera
     glow = hexrgb(bg, 14)
-    gx = w*(.5+.3*math.sin(now*.3))
-    d.ellipse((gx-w*.7, h*.25-w*.7, gx+w*.7, h*.25+w*.7), fill=glow)
-    d.ellipse((gx-w*.45, h*.25-w*.45, gx+w*.45, h*.25+w*.45), fill=hexrgb(bg, 22))
+    d.ellipse((w*.5-w*.7, h*.3-w*.7, w*.5+w*.7, h*.3+w*.7), fill=glow)
+    d.ellipse((w*.5-w*.45, h*.3-w*.45, w*.5+w*.45, h*.3+w*.45), fill=hexrgb(bg, 22))
     portrait = h > w
     tag = str(block.get("pillar") or "").upper()
     small = face(min(w, h)*.04)
@@ -590,57 +716,97 @@ def frame(size, block, scene, t, now, caption, progress, colors):
         d.rounded_rectangle((tx-12, ty-small.size*.8, tx+tw+12, ty+small.size*.8), 14, fill=accent)
         d.text((tx, ty), tag, font=small, anchor="lm", fill=bg)
     if portrait:
-        box = (w*.08, h*.27, w*.84)
-        head = (w/2, h*.17, w*.86)
-        cap = (w/2, h*.86, w*.86)
+        box = (w*.08, h*.29, w*.84)
+        cap = (w/2, h*.16, w*.86)
+        label = (w/2, h*.29+w*.84+h*.07, w*.86)
     else:
         box = (w*.06, h*.16, h*.7)
-        head = (w*.06+h*.7+(w-(w*.06+h*.7))/2, h*.38, w-(w*.06+h*.7)-w*.06)
-        cap = (w*.06+h*.7+(w-(w*.06+h*.7))/2, h*.7, w-(w*.06+h*.7)-w*.06)
-    try:
-        DRAW[scene["visual"]["tipo"]](img, d, box, scene["visual"], t, now, accent, ink)
-    except Exception:
-        v_pergunta(img, d, box, {"texto": scene.get("destaque") or block["game"]}, t, now, accent, ink)
-    text = str(scene.get("destaque") or "")
-    if text:
-        sc = pop(t, 0, .15)
-        if sc:
-            font, lines = fit_lines(d, text, min(w, h)*(.085 if portrait else .07)*sc, head[2], 2)
-            step = font.size*1.15
-            for i, l in enumerate(lines):
-                d.text((head[0], head[1]-step*(len(lines)-1)/2+i*step), l, font=font, anchor="mm", fill=accent,
-                       stroke_width=wi(2, font.size//18), stroke_fill=bg)
-    if caption:
-        font, lines = fit_lines(d, caption, min(w, h)*(.052 if portrait else .045), cap[2], 3)
-        step = font.size*1.25
-        top = cap[1]-step*(len(lines)-1)/2
-        bw = max(d.textlength(l, font=font) for l in lines)
-        d.rounded_rectangle((cap[0]-bw/2-18, top-step*.62, cap[0]+bw/2+18, top+step*(len(lines)-.38)), 16,
-                            fill=hexrgb(bg, -18))
+        cap = (w*.06+h*.7+(w-(w*.06+h*.7))/2, h*.38, w-(w*.06+h*.7)-w*.06)
+        label = (cap[0], h*.62, cap[2])
+    lo, hi = tl["lo"], tl["hi"]
+    # câmera: um avanço linear e contínuo pelo plano inteiro, mais rápido em planos curtos
+    push = PUSH_LONG if hi-lo >= 3 else PUSH_SHORT
+    zoom = 1+push*min(1, max(0, (now-lo)/max(.01, hi-lo)))
+    x0, y0, s = box
+    cbox = (x0+s/2-s*zoom/2, y0+s/2-s*zoom/2, s*zoom)
+    # a animação já está na cena quando ela clareia; o movimento dela começa na palavra-gatilho
+    shown = ease_out((now-lo)/ENTER) if tl["first"] else 1.
+    if shown > 0:
+        t = min(1, max(0, (now-tl["enter"])/ACTIVE))
+        params = dict(scene["visual"])
+        if tl["items"]:
+            params["_entrada"] = [ease_out((now-at)/ENTER) if now >= at else 0 for at in tl["items"]]
+        layer = Image.new("RGBA", size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        try:
+            DRAW[scene["visual"]["tipo"]](layer, ld, cbox, params, t, now, accent, ink)
+        except Exception:
+            layer = Image.new("RGBA", size, (0, 0, 0, 0))
+            ld = ImageDraw.Draw(layer)
+            v_pergunta(layer, ld, cbox, {"texto": scene.get("destaque") or block["game"]}, t, now, accent, ink)
+        img.paste(fade_layer(layer, shown), (0, 0), layer)
+        d = ImageDraw.Draw(img)
+    text = str(scene.get("destaque") or "").strip()
+    if text and now >= tl["enter"]:
+        a = ease_out((now-tl["enter"])/LABEL_FADE)
+        layer = Image.new("RGBA", size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        font, lines = fit_lines(ld, text.upper(), min(w, h)*(.06 if portrait else .05), label[2], 2)
+        step = font.size*1.2
         for i, l in enumerate(lines):
-            d.text((cap[0], top+i*step), l, font=font, anchor="mm", fill=ink)
+            ld.text((label[0], label[1]-step*(len(lines)-1)/2+i*step), l, font=font, anchor="mm", fill=accent)
+        img.paste(fade_layer(layer, a), (0, 0), layer)
+        d = ImageDraw.Draw(img)
     d.rectangle((0, h-8, w*progress, h), fill=accent)
+    bright, leaving = dip(now, tl)
+    if bright < 1:
+        img = Image.blend(Image.new("RGB", size, (0, 0, 0)), img, bright)
+    # a legenda sai junto com o mergulho, mas a primeira palavra da cena nova já entra no preto
+    caption(img, tl, now, cap, portrait, accent, ink, bright if leaving else 1)
     return img
 
 
-def caption_at(text, local, length):
-    """Trecho da fala que está sendo dito: frases curtas de até ~8 palavras, no ritmo do áudio."""
-    words = str(text).split()
-    if not words:
-        return ""
-    chunks, cur = [], []
-    for wd in words:
-        cur.append(wd)
-        if len(cur) >= 8 or re.search(r"[.!?:;,]$", wd) and len(cur) >= 4:
-            chunks.append(cur)
-            cur = []
-    if cur:
-        chunks.append(cur)
-    sizes = [sum(len(x)+1 for x in c) for c in chunks]
-    total = sum(sizes)
-    at = min(.999, max(0, local/length if length else 0))*total
-    for c, size in zip(chunks, sizes):
-        if at < size:
-            return " ".join(c)
-        at -= size
-    return " ".join(chunks[-1])
+def caption(img, tl, now, cap, portrait, accent, ink, alpha):
+    """Legenda no alto, palavra por palavra: cada uma nasce em fade e a linha se recentraliza."""
+    from PIL import Image, ImageDraw
+    words = tl["words"]
+    started = [i for i, (_, at) in enumerate(words) if at <= now]
+    if not started or alpha <= 0:
+        return
+    chunk = next(c for c in chunks_of(words) if started[-1] in c)
+    visible = [i for i in chunk if words[i][1] <= now]
+    w, h = img.size
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    px = min(w, h)*(.064 if portrait else .05)
+    regular, bold = face(px, bold=False), face(px)
+    space = d.textlength(" ", font=regular)
+    fonts = [bold if i == tl["key"] else regular for i in visible]
+    widths = [d.textlength(words[i][0], font=f) for i, f in zip(visible, fonts)]
+    # quebra em até duas linhas, cada uma centralizada só com as palavras que já entraram
+    lines, cur, cw = [], [], 0
+    for n, wd in enumerate(widths):
+        if cur and cw+space+wd > cap[2]:
+            lines.append(cur)
+            cur, cw = [], 0
+        cw += (space if cur else 0)+wd
+        cur.append(n)
+    lines.append(cur)
+    step = px*1.35
+    top = cap[1]-step*(len(lines)-1)/2
+    for row, line in enumerate(lines):
+        total = sum(widths[n] for n in line)+space*(len(line)-1)
+        x = cap[0]-total/2
+        y = top+row*step
+        for n in line:
+            i = visible[n]
+            at = words[i][1]
+            a = ease_out((now-at)/WORD_FADE)*alpha
+            if i == tl["key"] and now >= at+BOX_DELAY:
+                b = ease_out((now-at-BOX_DELAY)/BOX_FADE)*alpha
+                pad = px*.18
+                d.rectangle((x-pad, y-px*.68, x+widths[n]+pad, y+px*.62), outline=rgba(accent, b), width=wi(2, int(px*.08)))
+            d.text((x, y), words[i][0], font=fonts[n], anchor="lm", fill=rgba(ink, a),
+                   stroke_width=wi(1, int(px*.06)), stroke_fill=(0, 0, 0, int(160*a)))
+            x += widths[n]+space
+    img.paste(layer, (0, 0), layer)
