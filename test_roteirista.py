@@ -270,6 +270,42 @@ class CuriosidadesTest(unittest.TestCase):
                 cenas.DRAW[kind](img, ImageDraw.Draw(img), (0, 0, 380), {}, t, t*5, "#ffd166", "#fffaf0")
         self.assertEqual(set(cenas.DRAW), set(cenas.VISUAIS))
 
+    def test_scene_timing_follows_the_reference_guide(self):
+        import cenas
+        scene = {"speech": "De carro, a viagem até a Lua levaria mais de cinco meses.", "destaque": "Mais de 5 meses",
+                 "visual": {"tipo": "viagem"}}
+        tl = cenas.timeline(scene, 1.0, 4.0, 1.0, 5.2, False, False)
+        self.assertEqual(tl["words"][tl["key"]][0], "meses.")   # sem gatilho, vem do destaque
+        tl = cenas.timeline({**scene, "gatilho": "viagem"}, 1.0, 4.0, 1.0, 5.2, False, False)
+        self.assertEqual(tl["words"][tl["key"]][0], "viagem")
+        self.assertEqual(tl["enter"], tl["words"][tl["key"]][1])
+        # mergulho no preto: escurece no fim, preto na troca, clareia no começo da cena seguinte
+        self.assertEqual(cenas.dip(3.0, tl), (1., False))
+        self.assertEqual(cenas.dip(5.19, tl)[0], 0.)
+        self.assertLess(cenas.dip(5.1, tl)[0], 1.)
+        self.assertEqual(cenas.dip(1.01, tl)[0], 0.)
+        self.assertLess(cenas.dip(1.2, tl)[0], 1.)
+        first = cenas.timeline(scene, 0, 4.0, 0, 4.2, True, False)
+        self.assertEqual(cenas.dip(.05, first), (1., False))
+        bars = {"speech": "As missões Apolo fizeram o caminho em pouco mais de três dias.", "destaque": "Apolo",
+                "visual": {"tipo": "comparacao", "itens": [{"rotulo": "Carro", "valor": 160}, {"rotulo": "Missões Apolo", "valor": 3}]}}
+        items = cenas.timeline(bars, 0, 4, 0, 4.2, False, True)["items"]
+        self.assertGreaterEqual(items[1]-items[0], .349)        # nunca duas entradas juntas
+
+    def test_scene_frames_render_with_caption_and_dip(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow só existe no ambiente de mídia")
+        import cenas
+        scene = cenas.normalize([{"speech": "A Lua fica a trezentos e oitenta e quatro mil quilômetros.",
+                                  "destaque": "384.400 km", "gatilho": "trezentos", "visual": {"tipo": "contador", "valor": 384400}}])[0]
+        tl = cenas.timeline(scene, 0, 3, 0, 3.2, False, False)
+        block = {"pillar": "Ciência", "game": "Lua"}
+        for now in (0, .02, .5, 1.5, 3.0, 3.19):
+            img = cenas.frame((360, 640), block, scene, now, tl, now/3.2, ("#16323a", "#f2d59a"))
+            self.assertEqual(img.size, (360, 640))
+
     def test_without_key_the_package_waits_instead_of_using_a_template(self):
         brief = episode.brief(dict(episode.CURIOSIDADES), [], "2030-05-04")
         with patch.object(roteirista_ia, "client", side_effect=roteirista_ia.Unavailable("sem chave")):

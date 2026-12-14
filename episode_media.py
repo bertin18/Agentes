@@ -432,6 +432,9 @@ def score(block, cache, folder):
 
 FONTS = [os.environ.get("CORTE_FONTE", ""), "C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf",
          "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+# legenda das cenas: texto normal, com só a palavra-chave em negrito
+REGULAR_FONTS = [os.environ.get("CORTE_FONTE_NORMAL", ""), "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
 
 
 def font_file():
@@ -646,36 +649,21 @@ def animated(folder, name, block, cues, output):
     scenes=scenes_of(block)
     size=SIZE[name]
     colors=PILLAR_COLORS.get(block.get("pillar"),("#16323a","#f2d59a"))
-    cenas.setup(FONTS)
+    cenas.setup(FONTS,REGULAR_FONTS)
     duration=sum(c["frames"] for c in cues)/FPS
-    spans=[]  # (início, fim) de cada cena e de cada cue
-    at=0.
-    for c in cues:
-        spans.append((at,at+c["frames"]/FPS,c))
-        at+=c["frames"]/FPS
-    bounds={}
-    for a,b,c in spans:
-        n=c.get("scene",0)
-        lo,hi=bounds.get(n,(a,b))
-        bounds[n]=(min(lo,a),max(hi,b))
+    lines=scene_timelines(scenes,cues)
     total=round(duration*cenas.ANIM_FPS)
     proc=subprocess.Popen([binary("ffmpeg"),"-nostdin","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24",
                            "-s",f"{size[0]}x{size[1]}","-r",str(cenas.ANIM_FPS),"-i","pipe:0","-an","-c:v","libx264",
                            "-threads","2","-preset","veryfast","-crf","22","-pix_fmt","yuv420p","temp.mp4"],
                           cwd=folder,stdin=subprocess.PIPE,stderr=subprocess.PIPE)
     try:
-        index=0
-        caption=""
+        n=0
         for f in range(total):
             now=f/cenas.ANIM_FPS
-            while index<len(spans)-1 and now>=spans[index][1]:
-                index+=1
-            a,b,c=spans[index]
-            n=c.get("scene",0)
-            lo,hi=bounds[n]
-            if c["kind"]=="voice":
-                caption=cenas.caption_at(c["text"],now-a,b-a)
-            image=cenas.frame(size,block,scenes[n],(now-lo)/max(.01,hi-lo),now,caption,now/duration,colors)
+            while n<len(lines)-1 and now>=lines[n]["hi"]:
+                n+=1
+            image=cenas.frame(size,block,scenes[n],now,lines[n],now/duration,colors)
             proc.stdin.write(image.tobytes())
         proc.stdin.close()
         if proc.wait():
@@ -686,6 +674,27 @@ def animated(folder, name, block, cues, output):
             proc.wait()
     (folder/"temp.mp4").replace(output)
     return output
+
+
+def scene_timelines(scenes, cues):
+    """Início e fim de cada cena e o tempo estimado de cada palavra da fala dela."""
+    at=0.
+    bounds,voice={},{}
+    for c in cues:
+        a,b=at,at+c["frames"]/FPS
+        at=b
+        k=c.get("scene",0)
+        lo,hi=bounds.get(k,(a,b))
+        bounds[k]=(min(lo,a),max(hi,b))
+        if c["kind"]=="voice" and k not in voice:
+            voice[k]=(a,b-a)
+    last=len(scenes)-1
+    out=[]
+    for k,sc in enumerate(scenes):
+        lo,hi=bounds.get(k,(0.,0.))
+        start,length=voice.get(k,(lo,hi-lo))
+        out.append(cenas.timeline(sc,start,length,lo,hi,k==0,k==last))
+    return out
 
 
 def segment(folder, name, block, cues):
