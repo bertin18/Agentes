@@ -311,6 +311,11 @@ def words(text):
     return re.findall(r"[a-z0-9]+", text)
 
 
+# Chave do cache das cenas: muda sozinha quando o desenho (cenas.py) ou a montagem mudam, para o Corte não
+# reaproveitar vídeos feitos com o visual antigo.
+ANIMATION = "media-v2-" + hashlib.sha256((Path(cenas.__file__).read_bytes() + Path(__file__).read_bytes())).hexdigest()[:12]
+
+
 def scenes_of(block):
     """Cenas animadas da pergunta, se as falas das cenas formam exatamente a fala do bloco.
     Uma fala editada depois (sem refazer as cenas) volta para a tela simples da pergunta."""
@@ -746,7 +751,7 @@ def render(spec, destination):
     elapsed=0.
     extra=configure(spec)
     for index,block in enumerate(spec["blocks"]):
-        folder=cache/digest([block,VOICE_HASH,"media-v2" if scenes_of(block) else "media-v1"]+([extra] if extra else []))
+        folder=cache/digest([block,VOICE_HASH,ANIMATION if scenes_of(block) else "media-v1"]+([extra] if extra else []))
         folder.mkdir(exist_ok=True)
         cuefile=folder/"cues.json"
         if not cuefile.exists() or not (folder/"subs.json").exists():
