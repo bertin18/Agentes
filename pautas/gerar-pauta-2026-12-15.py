@@ -56,7 +56,7 @@ perguntas = [
 
     q(C, "Mito ou verdade", "A gente só usa dez por cento do cérebro?", "Mito ou verdade: só usamos 10% do cérebro?",
       "Um cérebro estilizado com todas as regiões acendendo em sequência, como luzes de uma cidade à noite.",
-      [("Usar só dez por cento do cérebro é um mito.", "É um mito", {"tipo": "contador", "valor": 10, "unidade": "por cento? Mito"}),
+      [("Não, a gente não usa só dez por cento do cérebro.", "Mito", {"tipo": "contador", "valor": 10, "unidade": "por cento? Mito"}),
        ("Exames de imagem mostram atividade no cérebro inteiro ao longo do dia, até quando você dorme.",
         "O cérebro inteiro trabalha", {"tipo": "dia_noite"}),
        ("E tem uma conta que entrega: o cérebro é só uns dois por cento do peso do corpo, mas gasta perto de vinte por cento da energia.",
@@ -81,7 +81,7 @@ perguntas = [
        ("Satélites a uns vinte mil quilômetros de altura mandam sinais dizendo a hora exata em que saíram.",
         "20 mil km de altura", {"tipo": "contador", "valor": 20000, "unidade": "quilômetros de altura"}),
        ("O celular vê quanto cada sinal demorou e calcula a distância até cada satélite.", "Quanto o sinal demorou",
-        {"tipo": "viagem", "veiculo": "foguete", "origem": "Satélite", "destino": "Celular"}),
+        {"tipo": "viagem", "veiculo": "foguete", "origem": "Você na Terra", "destino": "Satélite"}),
        ("Com pelo menos quatro satélites, ele cruza as medidas e acha o seu ponto no mapa.", "4 satélites",
         {"tipo": "contador", "valor": 4, "unidade": "satélites, no mínimo"}),
        ("Por isso eles levam relógios atômicos: um milionésimo de segundo de erro já desvia uns trezentos metros.",

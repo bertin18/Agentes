@@ -175,8 +175,8 @@
    "serie": "Mito ou verdade",
    "pergunta": "A gente só usa dez por cento do cérebro?",
    "titulo_short": "Mito ou verdade: só usamos 10% do cérebro?",
-   "gancho": "Usar só dez por cento do cérebro é um mito.",
-   "fala": "Usar só dez por cento do cérebro é um mito. Exames de imagem mostram atividade no cérebro inteiro ao longo do dia, até quando você dorme. E tem uma conta que entrega: o cérebro é só uns dois por cento do peso do corpo, mas gasta perto de vinte por cento da energia. Um órgão tão caro não ficaria noventa por cento parado. O que muda é quais regiões trabalham mais em cada tarefa. De onde você acha que veio esse mito?",
+   "gancho": "Não, a gente não usa só dez por cento do cérebro.",
+   "fala": "Não, a gente não usa só dez por cento do cérebro. Exames de imagem mostram atividade no cérebro inteiro ao longo do dia, até quando você dorme. E tem uma conta que entrega: o cérebro é só uns dois por cento do peso do corpo, mas gasta perto de vinte por cento da energia. Um órgão tão caro não ficaria noventa por cento parado. O que muda é quais regiões trabalham mais em cada tarefa. De onde você acha que veio esse mito?",
    "imagem": "Um cérebro estilizado com todas as regiões acendendo em sequência, como luzes de uma cidade à noite.",
    "afirmacoes": [
     {
@@ -190,8 +190,8 @@
    ],
    "cenas": [
     {
-     "fala": "Usar só dez por cento do cérebro é um mito.",
-     "destaque": "É um mito",
+     "fala": "Não, a gente não usa só dez por cento do cérebro.",
+     "destaque": "Mito",
      "visual": {
       "tipo": "contador",
       "valor": 10,
@@ -296,8 +296,8 @@
      "visual": {
       "tipo": "viagem",
       "veiculo": "foguete",
-      "origem": "Satélite",
-      "destino": "Celular"
+      "origem": "Você na Terra",
+      "destino": "Satélite"
      }
     },
     {
