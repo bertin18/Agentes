@@ -18,7 +18,9 @@ from pathlib import Path
 import server as studio
 
 LABEL = "Padrões de vídeos virais (aprendiz)"
-TOP = 30          # fichas consideradas, das mais vistas para as menos vistas
+TOP = 60          # fichas consideradas, das mais vistas para as menos vistas
+POR_NICHO = 25    # no máximo isto por nicho, para um nicho antigo não esconder o novo
+NICHO_DO_CANAL = "ciencia e tecnologia"  # nicho atual do canal: seus padrões aparecem primeiro (CORTE_APRENDIZ_NICHO muda)
 PATTERNS = 12     # padrões de estrutura citados no resumo
 
 GANCHOS = {
@@ -62,7 +64,29 @@ def fichas(limit=TOP):
             continue
         result.append(ficha)
     result.sort(key=lambda f: (f.get("metricas") or {}).get("views") or 0, reverse=True)
-    return result[:limit]
+    contagem, kept = Counter(), []
+    for f in result:  # os mais vistos de cada nicho; os de games continuam acumulando, sem tomar o lugar dos novos
+        nicho = f.get("nicho") or ""
+        if contagem[nicho] < POR_NICHO:
+            contagem[nicho] += 1
+            kept.append(f)
+    return kept[:limit]
+
+
+def _nicho_do_canal():
+    return (os.environ.get("CORTE_APRENDIZ_NICHO") or NICHO_DO_CANAL).strip().lower()
+
+
+def _intercalar(items):
+    """Fichas (já das mais vistas para as menos vistas) alternando entre nichos, o do canal primeiro."""
+    grupos = {}
+    for f in items:
+        grupos.setdefault(f.get("nicho") or "", []).append(f)
+    ordem = sorted(grupos, key=lambda n: (n.strip().lower() != _nicho_do_canal(), n))
+    result = []
+    for i in range(max(map(len, grupos.values()), default=0)):
+        result += [grupos[n][i] for n in ordem if i < len(grupos[n])]
+    return result
 
 
 def _median(values):
@@ -90,18 +114,20 @@ def summary(items):
     loop = sum(bool((a.get("estrutura") or {}).get("loop")) for a in analises)
     texto = sum(bool((a.get("texto_na_tela") or {}).get("presente")) for a in analises)
     seen, patterns = set(), []
-    for a in analises:  # das mais vistas para as menos vistas
+    for a in (f["analise"] for f in _intercalar(items)):  # alterna entre nichos, o do canal primeiro
         for p in a.get("padroes_reutilizaveis") or []:
             key = p.strip().lower() if isinstance(p, str) else ""
             if key and key not in seen:
                 seen.add(key)
                 patterns.append(p.strip())
-    hooks = [a["gancho"]["por_que_prende"].strip() for a in analises
+    hooks = [a["gancho"]["por_que_prende"].strip() for a in (f["analise"] for f in _intercalar(items))
              if isinstance(a.get("gancho"), dict) and str(a["gancho"].get("por_que_prende", "")).strip()][:5]
     lines = [
         f"Resumo de {total} vídeos em alta analisados pelo aprendiz" + (f" (nichos: {', '.join(nichos)})" if nichos else "") + ".",
         "Use como referência de estrutura e ritmo, adaptando ao formato e ao público do canal. Não copie temas, "
         "falas, personagens, marcas ou músicas desses vídeos. Se usar um padrão, cite-o em \"recomendacoes_usadas\".",
+        *([f"Nicho do canal: {_nicho_do_canal()}; os padrões desse nicho vêm primeiro, os dos outros nichos são só apoio."]
+          if len(nichos) > 1 else []),
         "",
         f"- Tipos de gancho mais comuns: {_share(ganchos, total)}.",
         f"- Formatos mais comuns: {_share(formatos, total)}.",
@@ -113,9 +139,9 @@ def summary(items):
         f"texto na tela: {texto}/{total}.",
     ]
     if hooks:
-        lines += ["", "Por que os ganchos prendem (vídeos mais vistos primeiro):"] + [f"- {h}" for h in hooks]
+        lines += ["", "Por que os ganchos prendem (nicho do canal primeiro):"] + [f"- {h}" for h in hooks]
     if patterns:
-        lines += ["", "Padrões de estrutura reutilizáveis (vídeos mais vistos primeiro):"] + [f"- {p}" for p in patterns[:PATTERNS]]
+        lines += ["", "Padrões de estrutura reutilizáveis (nicho do canal primeiro):"] + [f"- {p}" for p in patterns[:PATTERNS]]
     return "\n".join(lines)
 
 

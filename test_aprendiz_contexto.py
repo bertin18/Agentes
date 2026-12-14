@@ -75,5 +75,25 @@ class AprendizContextoTest(unittest.TestCase):
         self.assertIn("Padrões de vídeos virais (aprendiz)", contexto.prompt_text(ctx))
 
 
+class NichosTest(unittest.TestCase):
+    def test_new_niche_comes_first_and_old_niche_keeps_accumulating(self):
+        games = [dict(ficha(f"g{i}", 1000 + i, padroes=[f"Padrão de games {i}."]), nicho="games") for i in range(30)]
+        ciencia = [dict(ficha(f"c{i}", 10 + i, padroes=[f"Padrão de ciência {i}."]), nicho="ciencia e tecnologia") for i in range(5)]
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "a.sqlite"
+            con = sqlite3.connect(db)
+            con.execute("CREATE TABLE fichas (video_id TEXT PRIMARY KEY, ficha TEXT, modelo TEXT, revisao TEXT)")
+            con.executemany("INSERT INTO fichas VALUES(?,?,?,NULL)", [(f["video_id"], json.dumps(f), "claude-haiku-5-5") for f in games + ciencia])
+            con.commit(); con.close()
+            with patch.dict(os.environ, {"CORTE_APRENDIZ_DB": str(db)}):
+                items = aprendiz_contexto.fichas()
+                body = aprendiz_contexto.latest()["body"]
+        nichos = [f["nicho"] for f in items]
+        self.assertEqual(nichos.count("games"), aprendiz_contexto.POR_NICHO)
+        self.assertEqual(nichos.count("ciencia e tecnologia"), 5)
+        self.assertLess(body.index("Padrão de ciência 4."), body.index("Padrão de games 29."))
+        self.assertIn("Nicho do canal: ciencia e tecnologia", body)
+
+
 if __name__ == "__main__":
     unittest.main()
