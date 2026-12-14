@@ -1,0 +1,543 @@
+{
+ "titulo": "O coração em litros, o cérebro inteiro e o golpe da falsa central",
+ "objetivo": "Seis Shorts do dia: o corpo humano em números e como funcionam coisas do celular que todo mundo usa.",
+ "descricao": "Quanto sangue o coração bombeia num dia? Por que os dedos enrugam na água? Usamos só 10% do cérebro? E na tecnologia: como o GPS sabe onde você está, por que o banco nunca liga pedindo senha e como passar a senha do wi-fi sem ditar. Cada resposta tem a fonte na descrição do Short.",
+ "perguntas": [
+  {
+   "pilar": "Ciência",
+   "serie": "Escala",
+   "pergunta": "Quanto sangue o coração bombeia em um dia?",
+   "titulo_short": "Quanto sangue seu coração bombeia em um dia?",
+   "gancho": "Seu coração bombeia mais de sete mil litros de sangue por dia.",
+   "fala": "Seu coração bombeia mais de sete mil litros de sangue por dia. São mais de cinco litros por minuto, mesmo com você parado no sofá. Para isso, ele bate cerca de cem mil vezes por dia, sem pedir pausa. Em um ano, passa de trinta e cinco milhões de batidas. Sete mil litros dariam para encher sete caixas d'água de mil litros. E tudo isso enquanto você nem pensa nele. Você já ouviu o seu coração hoje?",
+   "imagem": "Um coração estilizado pulsando no centro, com um medidor de litros subindo ao lado, fundo escuro.",
+   "afirmacoes": [
+    {
+     "texto": "Em repouso, o coração bombeia cerca de 5,7 litros de sangue por minuto, mais de 7 mil litros por dia.",
+     "fonte": "Cleveland Clinic, Amazing facts about your heart"
+    },
+    {
+     "texto": "O coração bate cerca de 100 mil vezes por dia e cerca de 35 milhões de vezes por ano.",
+     "fonte": "Cleveland Clinic, Amazing facts about your heart"
+    }
+   ],
+   "cenas": [
+    {
+     "fala": "Seu coração bombeia mais de sete mil litros de sangue por dia.",
+     "destaque": "7.000 litros por dia",
+     "visual": {
+      "tipo": "contador",
+      "valor": 7000,
+      "unidade": "litros de sangue por dia"
+     }
+    },
+    {
+     "fala": "São mais de cinco litros por minuto, mesmo com você parado no sofá.",
+     "destaque": "5 litros por minuto",
+     "visual": {
+      "tipo": "contador",
+      "valor": 5,
+      "unidade": "litros por minuto, em repouso"
+     }
+    },
+    {
+     "fala": "Para isso, ele bate cerca de cem mil vezes por dia, sem pedir pausa.",
+     "destaque": "100 mil batidas",
+     "visual": {
+      "tipo": "contador",
+      "valor": 100000,
+      "unidade": "batidas por dia"
+     }
+    },
+    {
+     "fala": "Em um ano, passa de trinta e cinco milhões de batidas.",
+     "destaque": "35 milhões por ano",
+     "visual": {
+      "tipo": "calendario",
+      "valor": 365
+     }
+    },
+    {
+     "fala": "Sete mil litros dariam para encher sete caixas d'água de mil litros.",
+     "destaque": "7 caixas d'água",
+     "visual": {
+      "tipo": "comparacao",
+      "itens": [
+       {
+        "rotulo": "Caixa d'água",
+        "valor": 1000,
+        "unidade": "litros"
+       },
+       {
+        "rotulo": "Coração em um dia",
+        "valor": 7000,
+        "unidade": "litros"
+       }
+      ]
+     }
+    },
+    {
+     "fala": "E tudo isso enquanto você nem pensa nele. Você já ouviu o seu coração hoje?",
+     "destaque": "E você?",
+     "visual": {
+      "tipo": "comentario",
+      "texto": "Você já ouviu o seu coração hoje?"
+     }
+    }
+   ]
+  },
+  {
+   "pilar": "Ciência",
+   "serie": "Por que o corpo…",
+   "pergunta": "Por que os dedos enrugam na água?",
+   "titulo_short": "Por que os dedos enrugam na água?",
+   "gancho": "Os dedos enrugam na água por causa dos seus nervos.",
+   "fala": "Os dedos enrugam na água por causa dos seus nervos. Não é a pele inchando de água, como muita gente pensa. Depois de alguns minutos de molho, o sistema nervoso aperta os vasos de sangue da ponta dos dedos. A polpa do dedo murcha um pouco e puxa a pele para baixo, formando as rugas. A prova: dedos com os nervos cortados continuam lisos. Uma hipótese é que as rugas ajudem a segurar coisas molhadas, mas os cientistas ainda discutem. Você já tinha reparado nisso?",
+   "imagem": "Ponta de dedo em close saindo da água, com as rugas desenhadas como linhas de um mapa, luz azulada.",
+   "afirmacoes": [
+    {
+     "texto": "O enrugamento na água vem da contração dos vasos sanguíneos da ponta dos dedos, comandada pelo sistema nervoso simpático.",
+     "fonte": "Wilder-Smith e Chow, Water immersion and EMLA cause similar digit skin wrinkling and vasoconstriction, Microvascular Research, 2003"
+    },
+    {
+     "texto": "Dedos com os nervos cortados não enrugam na água.",
+     "fonte": "The Scientist, The science behind pruney fingers; estudos com dedos reimplantados (2006)"
+    },
+    {
+     "texto": "A hipótese de que as rugas melhoram a pegada em objetos molhados tem estudos a favor (Kareklas, 2013) e contra (Haseleu, 2014).",
+     "fonte": "PubMed 24416318, Water-induced finger wrinkles do not affect touch acuity or dexterity in handling wet objects"
+    }
+   ],
+   "cenas": [
+    {
+     "fala": "Os dedos enrugam na água por causa dos seus nervos.",
+     "destaque": "Culpa dos nervos",
+     "visual": {
+      "tipo": "pergunta",
+      "texto": "Por que os dedos enrugam?"
+     }
+    },
+    {
+     "fala": "Não é a pele inchando de água, como muita gente pensa.",
+     "destaque": "Não é a pele inchando",
+     "visual": {
+      "tipo": "alerta",
+      "texto": "Mito: pele encharcada"
+     }
+    },
+    {
+     "fala": "Depois de alguns minutos de molho, o sistema nervoso aperta os vasos de sangue da ponta dos dedos.",
+     "destaque": "Os vasos se apertam",
+     "visual": {
+      "tipo": "mola",
+      "estado": "aperta"
+     }
+    },
+    {
+     "fala": "A polpa do dedo murcha um pouco e puxa a pele para baixo, formando as rugas.",
+     "destaque": "A pele é puxada",
+     "visual": {
+      "tipo": "mola",
+      "estado": "solta"
+     }
+    },
+    {
+     "fala": "A prova: dedos com os nervos cortados continuam lisos.",
+     "destaque": "Sem nervo, sem ruga",
+     "visual": {
+      "tipo": "comparacao",
+      "itens": [
+       {
+        "rotulo": "Com nervos",
+        "valor": 1,
+        "unidade": "enruga"
+       },
+       {
+        "rotulo": "Nervo cortado",
+        "valor": 0,
+        "unidade": "fica liso"
+       }
+      ]
+     }
+    },
+    {
+     "fala": "Uma hipótese é que as rugas ajudem a segurar coisas molhadas, mas os cientistas ainda discutem. Você já tinha reparado nisso?",
+     "destaque": "Para segurar melhor?",
+     "visual": {
+      "tipo": "comentario",
+      "texto": "Você já tinha reparado nisso?"
+     }
+    }
+   ]
+  },
+  {
+   "pilar": "Ciência",
+   "serie": "Mito ou verdade",
+   "pergunta": "A gente só usa dez por cento do cérebro?",
+   "titulo_short": "Mito ou verdade: só usamos 10% do cérebro?",
+   "gancho": "Usar só dez por cento do cérebro é um mito.",
+   "fala": "Usar só dez por cento do cérebro é um mito. Exames de imagem mostram atividade no cérebro inteiro ao longo do dia, até quando você dorme. E tem uma conta que entrega: o cérebro é só uns dois por cento do peso do corpo, mas gasta perto de vinte por cento da energia. Um órgão tão caro não ficaria noventa por cento parado. O que muda é quais regiões trabalham mais em cada tarefa. De onde você acha que veio esse mito?",
+   "imagem": "Um cérebro estilizado com todas as regiões acendendo em sequência, como luzes de uma cidade à noite.",
+   "afirmacoes": [
+    {
+     "texto": "Exames de imagem mostram que praticamente todas as regiões do cérebro têm atividade ao longo de um dia.",
+     "fonte": "Scientific American, Do people only use 10 percent of their brains?"
+    },
+    {
+     "texto": "O cérebro tem cerca de 2% do peso do corpo e consome cerca de 20% da energia.",
+     "fonte": "MIT McGovern Institute, Do we only use 10 percent of our brain? (janeiro de 2024)"
+    }
+   ],
+   "cenas": [
+    {
+     "fala": "Usar só dez por cento do cérebro é um mito.",
+     "destaque": "É um mito",
+     "visual": {
+      "tipo": "contador",
+      "valor": 10,
+      "unidade": "por cento? Mito"
+     }
+    },
+    {
+     "fala": "Exames de imagem mostram atividade no cérebro inteiro ao longo do dia, até quando você dorme.",
+     "destaque": "O cérebro inteiro trabalha",
+     "visual": {
+      "tipo": "dia_noite"
+     }
+    },
+    {
+     "fala": "E tem uma conta que entrega: o cérebro é só uns dois por cento do peso do corpo, mas gasta perto de vinte por cento da energia.",
+     "destaque": "2% do peso, 20% da energia",
+     "visual": {
+      "tipo": "comparacao",
+      "itens": [
+       {
+        "rotulo": "Peso do corpo",
+        "valor": 2,
+        "unidade": "por cento"
+       },
+       {
+        "rotulo": "Energia do corpo",
+        "valor": 20,
+        "unidade": "por cento"
+       }
+      ]
+     }
+    },
+    {
+     "fala": "Um órgão tão caro não ficaria noventa por cento parado.",
+     "destaque": "Caro demais para ficar parado",
+     "visual": {
+      "tipo": "pergunta",
+      "texto": "Noventa por cento parado?"
+     }
+    },
+    {
+     "fala": "O que muda é quais regiões trabalham mais em cada tarefa.",
+     "destaque": "Cada tarefa, uma região",
+     "visual": {
+      "tipo": "onda",
+      "copia": false
+     }
+    },
+    {
+     "fala": "De onde você acha que veio esse mito?",
+     "destaque": "E você?",
+     "visual": {
+      "tipo": "comentario",
+      "texto": "De onde veio esse mito?"
+     }
+    }
+   ]
+  },
+  {
+   "pilar": "Tecnologia e IA",
+   "serie": "Como funciona",
+   "pergunta": "Como o GPS do celular sabe onde você está?",
+   "titulo_short": "Como o GPS do celular sabe onde você está?",
+   "gancho": "O localizador do celular mede tempo, não distância.",
+   "fala": "O localizador do celular mede tempo, não distância. Satélites a uns vinte mil quilômetros de altura mandam sinais dizendo a hora exata em que saíram. O celular vê quanto cada sinal demorou e calcula a distância até cada satélite. Com pelo menos quatro satélites, ele cruza as medidas e acha o seu ponto no mapa. Por isso eles levam relógios atômicos: um milionésimo de segundo de erro já desvia uns trezentos metros. Você deixa a localização sempre ligada?",
+   "imagem": "Quatro satélites em volta da Terra com linhas finas descendo até um celular numa rua, vista de cima.",
+   "afirmacoes": [
+    {
+     "texto": "Os satélites do GPS orbitam a cerca de 20.200 km de altitude e transmitem sinais com a hora de envio.",
+     "fonte": "GPS.gov, Space Segment; ESA Navipedia"
+    },
+    {
+     "texto": "O receptor precisa de sinais de pelo menos quatro satélites para calcular posição e corrigir o próprio relógio.",
+     "fonte": "GPS.gov, How GPS works; Penn State GEOG 862"
+    },
+    {
+     "texto": "Um erro de um microssegundo equivale a cerca de 300 metros, porque o sinal viaja à velocidade da luz.",
+     "fonte": "Penn State GEOG 862, The Satellite Clock"
+    }
+   ],
+   "cenas": [
+    {
+     "fala": "O localizador do celular mede tempo, não distância.",
+     "destaque": "Mede tempo",
+     "visual": {
+      "tipo": "pergunta",
+      "texto": "Como o celular sabe onde você está?"
+     }
+    },
+    {
+     "fala": "Satélites a uns vinte mil quilômetros de altura mandam sinais dizendo a hora exata em que saíram.",
+     "destaque": "20 mil km de altura",
+     "visual": {
+      "tipo": "contador",
+      "valor": 20000,
+      "unidade": "quilômetros de altura"
+     }
+    },
+    {
+     "fala": "O celular vê quanto cada sinal demorou e calcula a distância até cada satélite.",
+     "destaque": "Quanto o sinal demorou",
+     "visual": {
+      "tipo": "viagem",
+      "veiculo": "foguete",
+      "origem": "Satélite",
+      "destino": "Celular"
+     }
+    },
+    {
+     "fala": "Com pelo menos quatro satélites, ele cruza as medidas e acha o seu ponto no mapa.",
+     "destaque": "4 satélites",
+     "visual": {
+      "tipo": "contador",
+      "valor": 4,
+      "unidade": "satélites, no mínimo"
+     }
+    },
+    {
+     "fala": "Por isso eles levam relógios atômicos: um milionésimo de segundo de erro já desvia uns trezentos metros.",
+     "destaque": "1 milionésimo = 300 metros",
+     "visual": {
+      "tipo": "contador",
+      "valor": 300,
+      "unidade": "metros de erro"
+     }
+    },
+    {
+     "fala": "Você deixa a localização sempre ligada?",
+     "destaque": "E você?",
+     "visual": {
+      "tipo": "comentario",
+      "texto": "Localização sempre ligada?"
+     }
+    }
+   ]
+  },
+  {
+   "pilar": "Tecnologia e IA",
+   "serie": "Verdade ou golpe",
+   "pergunta": "O banco liga pedindo sua senha?",
+   "titulo_short": "O banco ligou pedindo sua senha? Cuidado",
+   "gancho": "Se o banco ligou pedindo sua senha, é golpe.",
+   "fala": "Se o banco ligou pedindo sua senha, é golpe. Banco não liga para pedir senha, código do token, transferência nem para mandar instalar aplicativo. No golpe da falsa central, a pessoa do outro lado sabe o seu nome, fala de uma compra suspeita e cria pressa. O certo é desligar e ligar você mesmo para o número do verso do cartão, de preferência de outro telefone. Esse golpe quase triplicou no primeiro semestre do ano passado. Você já recebeu uma ligação assim?",
+   "imagem": "Um celular tocando sobre a mesa com um escudo de alerta vermelho na tela e um cartão de banco ao lado.",
+   "afirmacoes": [
+    {
+     "texto": "Bancos não ligam pedindo senha, token, transferência ou instalação de aplicativos.",
+     "fonte": "Febraban, alerta sobre o golpe do falso gerente (Agência Brasil, março de 2026)"
+    },
+    {
+     "texto": "A orientação é desligar e ligar para o número oficial do verso do cartão, de preferência de outro aparelho.",
+     "fonte": "Febraban (Agência Brasil, março de 2026); Sicredi, golpe da falsa central"
+    },
+    {
+     "texto": "Os relatos do golpe da falsa central cresceram 195,7% no primeiro semestre de 2025 (139 mil relatos).",
+     "fonte": "Balanço da Febraban de novembro de 2025"
+    }
+   ],
+   "cenas": [
+    {
+     "fala": "Se o banco ligou pedindo sua senha, é golpe.",
+     "destaque": "É golpe",
+     "visual": {
+      "tipo": "alerta",
+      "texto": "Pediu senha? Golpe"
+     }
+    },
+    {
+     "fala": "Banco não liga para pedir senha, código do token, transferência nem para mandar instalar aplicativo.",
+     "destaque": "Banco não pede isso",
+     "visual": {
+      "tipo": "chat",
+      "mensagens": [
+       "Aqui é da central do seu banco",
+       "Confirme sua senha",
+       "(banco nunca pede)"
+      ]
+     }
+    },
+    {
+     "fala": "No golpe da falsa central, a pessoa do outro lado sabe o seu nome, fala de uma compra suspeita e cria pressa.",
+     "destaque": "Nome, compra suspeita e pressa",
+     "visual": {
+      "tipo": "alerta",
+      "texto": "Compra suspeita!"
+     }
+    },
+    {
+     "fala": "O certo é desligar e ligar você mesmo para o número do verso do cartão, de preferência de outro telefone.",
+     "destaque": "Desligue e ligue você",
+     "visual": {
+      "tipo": "pergunta",
+      "texto": "Ligue para o número do cartão"
+     }
+    },
+    {
+     "fala": "Esse golpe quase triplicou no primeiro semestre do ano passado. Você já recebeu uma ligação assim?",
+     "destaque": "E você?",
+     "visual": {
+      "tipo": "comentario",
+      "texto": "Já recebeu uma ligação assim?"
+     }
+    }
+   ]
+  },
+  {
+   "pilar": "Tecnologia e IA",
+   "serie": "Recurso escondido",
+   "pergunta": "Dá para passar a senha do wi-fi sem ditar?",
+   "titulo_short": "Passe a senha do wi-fi sem ditar nada",
+   "gancho": "Dá para passar a senha do wi-fi sem ditar letra por letra.",
+   "fala": "Dá para passar a senha do wi-fi sem ditar letra por letra. No Android dez ou mais novo, abra o wi-fi nas configurações, toque na rede conectada e escolha compartilhar. No iPhone com sistema dezoito ou mais novo, o aplicativo Senhas mostra o código da rede. Aparece um código quadrado: a visita aponta a câmera e entra direto, sem digitar nada. Só mostre esse código para quem você confia, porque ele vale como a senha. Qual é a senha mais difícil que você já teve que ditar?",
+   "imagem": "Um celular mostrando um código quadrado na tela e outro celular apontando a câmera para ele, sala de casa.",
+   "afirmacoes": [
+    {
+     "texto": "No Android 10 ou mais novo, a tela da rede Wi-Fi conectada tem a opção Compartilhar, que mostra um código QR.",
+     "fonte": "Tom's Guide, You can use a QR code to share your Wi-Fi password; 9to5Google (março de 2024)"
+    },
+    {
+     "texto": "No iOS 18 ou mais novo, o app Senhas mostra o código QR da rede Wi-Fi (Mostrar código QR da rede).",
+     "fonte": "MacRumors, iOS 18: How to share Wi-Fi passwords with a QR code"
+    },
+    {
+     "texto": "Quem tem o código consegue entrar na rede, então ele deve ser mostrado só a pessoas de confiança.",
+     "fonte": "Tom's Guide, You can use a QR code to share your Wi-Fi password"
+    }
+   ],
+   "cenas": [
+    {
+     "fala": "Dá para passar a senha do wi-fi sem ditar letra por letra.",
+     "destaque": "Sem ditar a senha",
+     "visual": {
+      "tipo": "pergunta",
+      "texto": "Senha do wi-fi sem ditar?"
+     }
+    },
+    {
+     "fala": "No Android dez ou mais novo, abra o wi-fi nas configurações, toque na rede conectada e escolha compartilhar.",
+     "destaque": "Android: compartilhar",
+     "visual": {
+      "tipo": "circular",
+      "objeto": "texto"
+     }
+    },
+    {
+     "fala": "No iPhone com sistema dezoito ou mais novo, o aplicativo Senhas mostra o código da rede.",
+     "destaque": "iPhone: app Senhas",
+     "visual": {
+      "tipo": "circular",
+      "objeto": "texto"
+     }
+    },
+    {
+     "fala": "Aparece um código quadrado: a visita aponta a câmera e entra direto, sem digitar nada.",
+     "destaque": "Aponta a câmera e entra",
+     "visual": {
+      "tipo": "chat",
+      "mensagens": [
+       "Qual é a senha do wi-fi?",
+       "Aponta a câmera aqui",
+       "Conectado!"
+      ]
+     }
+    },
+    {
+     "fala": "Só mostre esse código para quem você confia, porque ele vale como a senha.",
+     "destaque": "Vale como a senha",
+     "visual": {
+      "tipo": "alerta",
+      "texto": "O código é a senha"
+     }
+    },
+    {
+     "fala": "Qual é a senha mais difícil que você já teve que ditar?",
+     "destaque": "E você?",
+     "visual": {
+      "tipo": "comentario",
+      "texto": "Qual senha você já teve que ditar?"
+     }
+    }
+   ]
+  }
+ ],
+ "recomendacoes_usadas": [
+  "Aprendiz (60 vídeos, sessão de 14/12): gancho de curiosidade aberta é o mais comum (23 de 60); cada fala abre com o número ou a consequência.",
+  "Aprendiz: converter uma escala em comparação com algo do cotidiano (7 mil litros = 7 caixas d'água).",
+  "Aprendiz: explicar um fenômeno do corpo em blocos (o que é, como acontece, por que existe), como nos dedos enrugados.",
+  "Aprendiz: abrir contrariando uma crença comum e prometer a explicação (mito dos 10%, pele inchando).",
+  "Aprendiz: recompensa no final (52 de 60) e pergunta ao público, binária ou sobre uma experiência pessoal, para puxar comentários."
+ ],
+ "checagem": {
+  "itens": [
+   {
+    "indice": 0,
+    "status": "confirmado",
+    "nota": "Cleveland Clinic: cerca de 5,7 litros por minuto (mais de 7 mil por dia) e cerca de 100 mil batidas por dia; 100 mil vezes 365 passa de 35 milhões. Sete caixas de mil litros é a própria conta.",
+    "links": [
+     "https://health.clevelandclinic.org/facts-about-the-heart"
+    ]
+   },
+   {
+    "indice": 1,
+    "status": "confirmado",
+    "nota": "Vasoconstrição comandada pelo sistema nervoso simpático e ausência de rugas em dedos sem inervação conferidas em artigo de 2003 e na The Scientist. A fala trata a função de pegada como hipótese ainda discutida, como na literatura.",
+    "links": [
+     "https://pubmed.ncbi.nlm.nih.gov/12826076/",
+     "https://www.the-scientist.com/the-science-behind-pruney-fingers-71410",
+     "https://pubmed.ncbi.nlm.nih.gov/24416318/"
+    ]
+   },
+   {
+    "indice": 2,
+    "status": "confirmado",
+    "nota": "Mito do 10% desmentido pela Scientific American e pelo MIT McGovern; 2% do peso e cerca de 20% da energia aparecem nas duas fontes (algumas dão 3% do peso, por isso a fala diz 'uns dois por cento').",
+    "links": [
+     "https://www.scientificamerican.com/article/do-people-only-use-10-percent-of-their-brains/",
+     "https://mcgovern.mit.edu/2024/01/26/do-we-use-only-10-percent-of-our-brain/"
+    ]
+   },
+   {
+    "indice": 3,
+    "status": "confirmado",
+    "nota": "Órbita de cerca de 20.200 km, mínimo de quatro satélites e relógios atômicos conferidos; a luz anda cerca de 300 metros em um microssegundo.",
+    "links": [
+     "https://www.gps.gov/systems/gps/space/",
+     "https://www.e-education.psu.edu/geog862/node/1714"
+    ]
+   },
+   {
+    "indice": 4,
+    "status": "confirmado",
+    "nota": "Orientação da Febraban (banco não pede senha, token, transferência ou instalação; ligar para o número do cartão de outro aparelho). Alta de 195,7% no 1º semestre de 2025 = quase o triplo.",
+    "links": [
+     "https://agenciabrasil.ebc.com.br/economia/noticia/2026-03/febraban-alerta-sobre-golpe-do-falso-gerente",
+     "https://www.sicredi.com.br/site/blog/seguranca/golpe-falsa-central/"
+    ]
+   },
+   {
+    "indice": 5,
+    "status": "confirmado",
+    "nota": "Compartilhar por código QR no Android 10+ e no app Senhas do iOS 18 conferidos; o caminho exato do menu muda um pouco entre fabricantes de Android.",
+    "links": [
+     "https://www.tomsguide.com/phones/you-can-use-a-qr-code-to-share-your-wi-fi-password-heres-how",
+     "https://www.macrumors.com/how-to/share-wi-fi-passwords-with-qr-code-ios"
+    ]
+   }
+  ]
+ }
+}

@@ -20,6 +20,7 @@ import server as studio
 LABEL = "Padrões de vídeos virais (aprendiz)"
 TOP = 60          # fichas consideradas, das mais vistas para as menos vistas
 POR_NICHO = 25    # no máximo isto por nicho, para um nicho antigo não esconder o novo
+POR_NICHO_CANAL = 45  # o nicho do canal pode usar mais fichas: cada sessão nova do aprendiz entra no contexto
 NICHO_DO_CANAL = "ciencia e tecnologia"  # nicho atual do canal: seus padrões aparecem primeiro (CORTE_APRENDIZ_NICHO muda)
 PATTERNS = 12     # padrões de estrutura citados no resumo
 
@@ -67,7 +68,7 @@ def fichas(limit=TOP):
     contagem, kept = Counter(), []
     for f in result:  # os mais vistos de cada nicho; os de games continuam acumulando, sem tomar o lugar dos novos
         nicho = f.get("nicho") or ""
-        if contagem[nicho] < POR_NICHO:
+        if contagem[nicho] < (POR_NICHO_CANAL if nicho.strip().lower() == _nicho_do_canal() else POR_NICHO):
             contagem[nicho] += 1
             kept.append(f)
     return kept[:limit]

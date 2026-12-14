@@ -16,6 +16,7 @@ PT = re.compile(r"\b(você|voce|não|nao|que|pra|para|com|uma|isso|esse|essa|mel
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows: console em cp1252 quebrava o json com emoji
     p = argparse.ArgumentParser()
     p.add_argument("arquivo")
     p.add_argument("--top", type=int, default=20)
